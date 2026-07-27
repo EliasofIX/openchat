@@ -69,6 +69,8 @@ type ChatRequest = {
   systemPrompt?: string;
   /** Dynamic memory list — injected as a user message, not in system. */
   memoryContext?: string;
+  /** Character-card post-history instructions — appended after chat messages. */
+  postHistoryInstructions?: string;
   apiKey?: string;
   ollamaBaseUrl?: string;
   reasoning?: ReasoningSettings;
@@ -138,11 +140,14 @@ function assembleUpstreamMessages(
   systemPrompt: string | undefined,
   memoryContext: string | undefined,
   messages: ApiChatMessage[],
+  postHistoryInstructions?: string,
 ): ChatMessage[] {
   const upstream: ChatMessage[] = [];
   if (systemPrompt) upstream.push({ role: "system", content: systemPrompt });
   if (memoryContext) upstream.push({ role: "user", content: memoryContext });
   upstream.push(...messages.map(toUpstreamMessage));
+  const phi = postHistoryInstructions?.trim();
+  if (phi) upstream.push({ role: "system", content: phi });
   return upstream;
 }
 
@@ -232,6 +237,7 @@ export async function POST(req: Request) {
     model,
     systemPrompt,
     memoryContext,
+    postHistoryInstructions,
     apiKey,
     ollamaBaseUrl,
     reasoning,
@@ -254,6 +260,7 @@ export async function POST(req: Request) {
     systemPrompt,
     memoryContext,
     messages,
+    postHistoryInstructions,
   );
 
   const resolvedModel =

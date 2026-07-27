@@ -9,15 +9,23 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { ChatMessage } from "@/lib/ai-client";
+import { buildCharacterSystemPrompt } from "@/lib/character-prompt";
 import { memoryToolSystemHint } from "@/lib/memory-tools";
 import { webSearchSystemHint } from "@/lib/web-search";
-import type { Memory, UserSettings } from "@/lib/types";
+import type { CharacterCardData, Memory, UserSettings } from "@/lib/types";
 
 export const MEMORY_SECTION_MARKER =
   "The following are things you should remember about the user across conversations:";
 
-/** Stable system prompt — name, custom instructions, tool hints only. */
-export function buildStableSystemPrompt(s: UserSettings): string | undefined {
+/**
+ * Base stable prompt — name, custom instructions, tool hints only.
+ * When a character card is active, pass it via `character` so roleplay text
+ * merges in (see buildCharacterSystemPrompt).
+ */
+export function buildStableSystemPrompt(
+  s: UserSettings,
+  character?: CharacterCardData | null,
+): string | undefined {
   const lines: string[] = [];
   if (s.name.trim()) lines.push(`The user's name is ${s.name.trim()}.`);
   if (s.customInstructions.trim()) {
@@ -32,7 +40,9 @@ export function buildStableSystemPrompt(s: UserSettings): string | undefined {
   if (s.webSearch.enabled) {
     lines.push(webSearchSystemHint());
   }
-  return lines.length ? lines.join("\n\n") : undefined;
+  const base = lines.length ? lines.join("\n\n") : undefined;
+  if (!character) return base;
+  return buildCharacterSystemPrompt(base, character, s.name);
 }
 
 /** Dynamic memory list — sent as a separate user message, not in system. */
