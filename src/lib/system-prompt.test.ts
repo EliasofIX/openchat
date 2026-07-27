@@ -28,6 +28,7 @@ function settings(patch: Partial<UserSettings> = {}): UserSettings {
     name: "",
     customInstructions: "",
     colorAccent: null,
+    activeCharacterId: null,
     reasoning: {
       enabled: false,
       effort: "medium",

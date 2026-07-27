@@ -15,6 +15,7 @@ import {
   GROK_TTS_VOICES,
 } from "@/lib/tts";
 import type {
+  CharacterCard,
   GrokTtsVoice,
   Memory,
   ReasoningEffort,
@@ -23,6 +24,7 @@ import type {
 } from "@/lib/types";
 import type { SaveMemoryResult } from "@/lib/memory-tools";
 import { cn } from "@/lib/utils";
+import { CharacterSettings } from "./character-settings";
 import { ColorAccentPicker } from "./color-accent-picker";
 import { MemorySettings } from "./memory-settings";
 import {
@@ -53,6 +55,11 @@ type Props = {
   memories: Memory[];
   onTryAddMemory: (content: string) => SaveMemoryResult;
   onRemoveMemory: (id: string) => void;
+  characters: CharacterCard[];
+  charactersImporting: boolean;
+  charactersImportError: string | null;
+  onImportCharacter: (file: File) => Promise<CharacterCard | null>;
+  onRemoveCharacter: (id: string) => void;
   initialTab?: SettingsTab;
   scrollTo?: SettingsScrollTarget | null;
   onScrolled?: () => void;
@@ -66,6 +73,11 @@ export function SettingsDialog({
   memories,
   onTryAddMemory,
   onRemoveMemory,
+  characters,
+  charactersImporting,
+  charactersImportError,
+  onImportCharacter,
+  onRemoveCharacter,
   initialTab = "general",
   scrollTo = null,
   onScrolled,
@@ -73,6 +85,9 @@ export function SettingsDialog({
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [name, setName] = useState(settings.name);
   const [instructions, setInstructions] = useState(settings.customInstructions);
+  const [activeCharacterId, setActiveCharacterId] = useState<string | null>(
+    settings.activeCharacterId,
+  );
   const [provider, setProvider] = useState(settings.provider);
   const [apiKey, setApiKey] = useState(settings.openRouterApiKey);
   const [model, setModel] = useState(settings.model);
@@ -93,6 +108,7 @@ export function SettingsDialog({
   const [colorAccent, setColorAccent] = useState<string | null>(settings.colorAccent);
   const previewAccentRef = useRef<string | null>(settings.colorAccent);
   const memorySectionRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     if (!open || scrollTo !== "memory") return;
@@ -103,29 +119,33 @@ export function SettingsDialog({
     return () => cancelAnimationFrame(frame);
   }, [open, scrollTo, onScrolled]);
 
+  // Hydrate draft state only when the dialog opens — not on every settings
+  // change while open (e.g. deleting a card clears activeCharacterId).
   useEffect(() => {
-    if (open) {
-      setTab(initialTab);
-      setName(settings.name);
-      setInstructions(settings.customInstructions);
-      setProvider(settings.provider);
-      setApiKey(settings.openRouterApiKey);
-      setModel(settings.model);
-      setOllamaBaseUrl(settings.ollamaBaseUrl);
-      setOllamaModel(settings.ollamaModel);
-      setReasoningEnabled(settings.reasoning.enabled);
-      setReasoningEffort(settings.reasoning.effort);
-      setShowReasoning(settings.reasoning.showInResponse);
-      setCollapseReasoning(settings.reasoning.collapseByDefault);
-      setTitleGeneration(settings.titleGeneration);
-      setMemorySettings(settings.memory);
-      setWebSearchSettings(settings.webSearch);
-      setPromptCaching(settings.promptCaching);
-      setZdrOnly(settings.zdrOnly);
-      setTtsVoice(settings.tts.voice);
-      setColorAccent(settings.colorAccent);
-      previewAccentRef.current = settings.colorAccent;
-    }
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!justOpened) return;
+    setTab(initialTab);
+    setName(settings.name);
+    setInstructions(settings.customInstructions);
+    setActiveCharacterId(settings.activeCharacterId);
+    setProvider(settings.provider);
+    setApiKey(settings.openRouterApiKey);
+    setModel(settings.model);
+    setOllamaBaseUrl(settings.ollamaBaseUrl);
+    setOllamaModel(settings.ollamaModel);
+    setReasoningEnabled(settings.reasoning.enabled);
+    setReasoningEffort(settings.reasoning.effort);
+    setShowReasoning(settings.reasoning.showInResponse);
+    setCollapseReasoning(settings.reasoning.collapseByDefault);
+    setTitleGeneration(settings.titleGeneration);
+    setMemorySettings(settings.memory);
+    setWebSearchSettings(settings.webSearch);
+    setPromptCaching(settings.promptCaching);
+    setZdrOnly(settings.zdrOnly);
+    setTtsVoice(settings.tts.voice);
+    setColorAccent(settings.colorAccent);
+    previewAccentRef.current = settings.colorAccent;
   }, [open, settings, initialTab]);
 
   const previewAccent = (next: string | null) => {
@@ -142,6 +162,7 @@ export function SettingsDialog({
     onSave({
       name: name.trim(),
       customInstructions: instructions,
+      activeCharacterId,
       colorAccent,
       provider,
       openRouterApiKey: apiKey.trim(),
@@ -223,6 +244,19 @@ export function SettingsDialog({
                   />
                 </SettingsField>
               </SettingsSection>
+
+              <Separator />
+
+              <CharacterSettings
+                characters={characters}
+                activeCharacterId={activeCharacterId}
+                importing={charactersImporting}
+                importError={charactersImportError}
+                onImportFile={onImportCharacter}
+                onSelect={setActiveCharacterId}
+                onRemove={onRemoveCharacter}
+                onImported={(card) => setActiveCharacterId(card.id)}
+              />
 
               <Separator />
 

@@ -58,6 +58,8 @@ export type UseChatOptions = {
   initialMessages?: Message[];
   systemPrompt?: string;
   memoryContext?: string;
+  /** Character-card PHI — sent after history on each request. */
+  postHistoryInstructions?: string;
   provider?: ModelProvider;
   model?: string;
   apiKey?: string;
@@ -207,6 +209,7 @@ export function useChat(options: UseChatOptions = {}) {
   const {
     systemPrompt,
     memoryContext,
+    postHistoryInstructions,
     provider,
     model,
     apiKey,
@@ -230,6 +233,7 @@ export function useChat(options: UseChatOptions = {}) {
   const messagesRef = useRef(messages);
   const systemPromptRef = useRef(systemPrompt);
   const memoryContextRef = useRef(memoryContext);
+  const postHistoryInstructionsRef = useRef(postHistoryInstructions);
   const providerRef = useRef(provider);
   const modelRef = useRef(model);
   const apiKeyRef = useRef(apiKey);
@@ -250,6 +254,7 @@ export function useChat(options: UseChatOptions = {}) {
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => { systemPromptRef.current = systemPrompt; }, [systemPrompt]);
   useEffect(() => { memoryContextRef.current = memoryContext; }, [memoryContext]);
+  useEffect(() => { postHistoryInstructionsRef.current = postHistoryInstructions; }, [postHistoryInstructions]);
   useEffect(() => { providerRef.current = provider; }, [provider]);
   useEffect(() => { modelRef.current = model; }, [model]);
   useEffect(() => { apiKeyRef.current = apiKey; }, [apiKey]);
@@ -443,6 +448,7 @@ export function useChat(options: UseChatOptions = {}) {
       // and memory saves must not bust the cacheable prefix on follow-ups.
       const frozenSystemPrompt = systemPromptRef.current;
       const frozenMemoryContext = memoryContextRef.current;
+      const frozenPostHistory = postHistoryInstructionsRef.current;
       const frozenEnabledTools = enabledToolsRef.current ?? [];
 
       while (true) {
@@ -459,6 +465,10 @@ export function useChat(options: UseChatOptions = {}) {
 
         if (frozenMemoryContext) {
           payload.memoryContext = frozenMemoryContext;
+        }
+
+        if (frozenPostHistory?.trim()) {
+          payload.postHistoryInstructions = frozenPostHistory.trim();
         }
 
         if (promptCachingRef.current) {

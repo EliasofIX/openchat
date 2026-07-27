@@ -40,6 +40,9 @@ function buildTooltip(
   if (breakdown.memory > 0) {
     lines.push(`Memory: ~${formatTokenCount(breakdown.memory)}`);
   }
+  if (breakdown.postHistory > 0) {
+    lines.push(`Character instructions: ~${formatTokenCount(breakdown.postHistory)}`);
+  }
   lines.push(`Messages: ~${formatTokenCount(breakdown.messages)}`);
   if (breakdown.draft > 0) {
     lines.push(`Draft: ~${formatTokenCount(breakdown.draft)}`);
