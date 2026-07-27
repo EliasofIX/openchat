@@ -313,7 +313,9 @@ export function Chat() {
       return;
     }
 
-    // Character switched or cleared while still on a greeting-only / empty chat.
+    // Character switched or cleared — only mutate the unsaved new-chat composer.
+    // Never rewrite a loaded conversation's messages when the character changes.
+    if (conv.activeId != null) return;
     if (!id) {
       chat.setMessages([]);
       return;

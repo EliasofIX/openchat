@@ -23,7 +23,7 @@ export type ParseCharacterCardResult = {
   avatarDataUrl?: string;
 };
 
-/** Reject imports larger than this (PNG + embedded metadata). */
+/** Max compressed file size (PNG + embedded metadata). */
 export const MAX_CARD_FILE_BYTES = 5 * 1024 * 1024;
 /** Max decoded Base64 metadata string (UTF-8 JSON text). */
 export const MAX_CARD_METADATA_CHARS = 512 * 1024;
@@ -35,6 +35,9 @@ export const MAX_ZTXT_COMPRESSED_BYTES = 1024 * 1024;
 export const MAX_ZTXT_INFLATED_BYTES = 768 * 1024;
 /** Max serialized `extensions` blob we keep. */
 export const MAX_EXTENSIONS_JSON_CHARS = 32_768;
+/** Reject avatar data URLs for images larger than this (pixel bomb). */
+export const MAX_AVATAR_DIMENSION = 2048;
+export const MAX_AVATAR_PIXELS = 2048 * 2048;
 
 const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10] as const;
 const CARD_KEYWORDS = new Set(["chara", "ccv3"]);
@@ -218,6 +221,35 @@ function isPng(bytes: Uint8Array): boolean {
   return true;
 }
 
+/** Read IHDR width/height; return null if missing/invalid. */
+export function readPngDimensions(
+  bytes: Uint8Array,
+): { width: number; height: number } | null {
+  if (!isPng(bytes) || bytes.length < 24) return null;
+  // Signature (8) + length(4) + "IHDR"(4) + width(4) + height(4)
+  const type = String.fromCharCode(
+    bytes[12]!,
+    bytes[13]!,
+    bytes[14]!,
+    bytes[15]!,
+  );
+  if (type !== "IHDR") return null;
+  const width = readUint32BE(bytes, 16);
+  const height = readUint32BE(bytes, 20);
+  if (width === 0 || height === 0) return null;
+  return { width, height };
+}
+
+function avatarDataUrlIfSafe(bytes: Uint8Array): string | undefined {
+  const dim = readPngDimensions(bytes);
+  if (!dim) return undefined;
+  if (dim.width > MAX_AVATAR_DIMENSION || dim.height > MAX_AVATAR_DIMENSION) {
+    return undefined;
+  }
+  if (dim.width * dim.height > MAX_AVATAR_PIXELS) return undefined;
+  return bytesToPngDataUrl(bytes);
+}
+
 type CardTextPayload = { ccv3?: string; chara?: string };
 
 /**
@@ -350,7 +382,7 @@ export async function parseCharacterCardFile(file: File): Promise<ParseCharacter
     const payload = await extractCardPayloadFromPng(buffer);
     return {
       card: cardFromPngPayload(payload),
-      avatarDataUrl: bytesToPngDataUrl(buffer),
+      avatarDataUrl: avatarDataUrlIfSafe(buffer),
     };
   }
 
@@ -369,7 +401,7 @@ export async function parseCharacterCardFile(file: File): Promise<ParseCharacter
     const payload = await extractCardPayloadFromPng(buffer);
     return {
       card: cardFromPngPayload(payload),
-      avatarDataUrl: bytesToPngDataUrl(buffer),
+      avatarDataUrl: avatarDataUrlIfSafe(buffer),
     };
   }
 

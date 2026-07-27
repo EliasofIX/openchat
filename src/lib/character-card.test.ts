@@ -310,4 +310,77 @@ describe("parseCharacterCardFile", () => {
     });
     assert.equal(card.data.description.length, 100_000);
   });
+
+  it("omits avatar data URL when IHDR dimensions exceed the cap", async () => {
+    const { MAX_AVATAR_DIMENSION, readPngDimensions } = await import(
+      "@/lib/character-card"
+    );
+    // Build a PNG whose IHDR claims huge dimensions (IDAT can be empty/minimal —
+    // we only inspect IHDR for the avatar gate).
+    const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const w = MAX_AVATAR_DIMENSION + 1;
+    const h = MAX_AVATAR_DIMENSION + 1;
+    const ihdrData = new Uint8Array([
+      (w >>> 24) & 0xff,
+      (w >>> 16) & 0xff,
+      (w >>> 8) & 0xff,
+      w & 0xff,
+      (h >>> 24) & 0xff,
+      (h >>> 16) & 0xff,
+      (h >>> 8) & 0xff,
+      h & 0xff,
+      8,
+      2,
+      0,
+      0,
+      0,
+    ]);
+    const ihdr = pngChunk("IHDR", ihdrData);
+    const payload = {
+      spec: "chara_card_v2",
+      spec_version: "2.0",
+      data: {
+        name: "HugeAvatar",
+        description: "",
+        personality: "",
+        scenario: "",
+        first_mes: "",
+        mes_example: "",
+        system_prompt: "",
+        post_history_instructions: "",
+        alternate_greetings: [],
+        creator_notes: "",
+        tags: [],
+        creator: "",
+        character_version: "",
+        extensions: {},
+      },
+    };
+    const b64 = Buffer.from(JSON.stringify(payload), "utf8").toString("base64");
+    const keywordBytes = new TextEncoder().encode("chara");
+    const textBytes = new TextEncoder().encode(b64);
+    const textData = new Uint8Array(keywordBytes.length + 1 + textBytes.length);
+    textData.set(keywordBytes, 0);
+    textData[keywordBytes.length] = 0;
+    textData.set(textBytes, keywordBytes.length + 1);
+    const textChunk = pngChunk("tEXt", textData);
+    const iend = pngChunk("IEND", new Uint8Array());
+    const png = new Uint8Array(
+      sig.length + ihdr.length + textChunk.length + iend.length,
+    );
+    let o = 0;
+    png.set(sig, o); o += sig.length;
+    png.set(ihdr, o); o += ihdr.length;
+    png.set(textChunk, o); o += textChunk.length;
+    png.set(iend, o);
+
+    const dims = readPngDimensions(png);
+    assert.ok(dims);
+    assert.equal(dims!.width, w);
+
+    const file = new File([png], "huge.png", { type: "image/png" });
+    const result = await parseCharacterCardFile(file);
+    assert.equal(result.card.data.name, "HugeAvatar");
+    assert.equal(result.avatarDataUrl, undefined);
+  });
 });
