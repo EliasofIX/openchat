@@ -98,8 +98,13 @@ export function Chat() {
   const mainRef = useRef<HTMLElement>(null);
   const stickToBottomRef = useRef(true);
   const prevActiveCharacterIdRef = useRef<string | null | undefined>(undefined);
+  const characterPending =
+    Boolean(settingsHook.settings.activeCharacterId) && !charactersHook.hydrated;
   const storageReady =
-    conv.hydrated && settingsHook.hydrated && memoriesHook.hydrated;
+    conv.hydrated &&
+    settingsHook.hydrated &&
+    memoriesHook.hydrated &&
+    !characterPending;
 
   useEffect(() => {
     settingsRef.current = settingsHook.settings;
@@ -282,26 +287,43 @@ export function Chat() {
     settingsHook.update,
   ]);
 
-  // When the user picks (or clears) a character on an empty chat, seed / leave greeting.
+  // Seed / replace the opening greeting when the active character changes.
+  // Only touch chats with no user turns so real history is never overwritten.
   useEffect(() => {
-    if (!settingsHook.hydrated || !charactersHook.hydrated) return;
+    if (!settingsHook.hydrated || !charactersHook.hydrated || !conv.hydrated) return;
+    if (chat.isStreaming) return;
+
     const id = settingsHook.settings.activeCharacterId;
     const prev = prevActiveCharacterIdRef.current;
+    const initial = prev === undefined;
+    const changed = !initial && prev !== id;
     prevActiveCharacterIdRef.current = id;
-    if (prev === undefined) return; // skip initial hydrate
-    if (prev === id) return;
-    if (chat.isStreaming) return;
-    if (chat.messages.length > 0) return;
-    if (!id) return;
-    const greeting = makeGreetingMessages();
-    if (greeting.length === 0) return;
-    chat.setMessages(greeting);
+
+    if (!initial && !changed) return;
+    if (chat.messages.some((m) => m.role === "user")) return;
+
+    // Initial hydrate: only seed a brand-new empty composer (no loaded history).
+    if (initial) {
+      if (chat.messages.length > 0) return;
+      if (!id) return;
+      const greeting = makeGreetingMessages();
+      if (greeting.length > 0) chat.setMessages(greeting);
+      return;
+    }
+
+    // Character switched or cleared while still on a greeting-only / empty chat.
+    if (!id) {
+      chat.setMessages([]);
+      return;
+    }
+    chat.setMessages(makeGreetingMessages());
   }, [
     settingsHook.hydrated,
     charactersHook.hydrated,
+    conv.hydrated,
     settingsHook.settings.activeCharacterId,
     chat.isStreaming,
-    chat.messages.length,
+    chat.messages,
     chat.setMessages,
     makeGreetingMessages,
   ]);
@@ -339,10 +361,11 @@ export function Chat() {
             charactersImportError={charactersHook.importError}
             onImportCharacter={charactersHook.importFile}
             onRemoveCharacter={(id) => {
+              // Only remove from the library here. Draft selection is cleared in
+              // CharacterSettings; saved activeCharacterId is cleared by the
+              // orphan-cleanup effect once the card is gone (avoids resetting
+              // the open settings dialog via a settings write).
               void charactersHook.remove(id);
-              if (settingsHook.settings.activeCharacterId === id) {
-                settingsHook.update({ activeCharacterId: null });
-              }
             }}
             initialTab={settingsTab}
             scrollTo={settingsScrollTo}

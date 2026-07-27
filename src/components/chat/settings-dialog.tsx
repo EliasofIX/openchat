@@ -108,6 +108,7 @@ export function SettingsDialog({
   const [colorAccent, setColorAccent] = useState<string | null>(settings.colorAccent);
   const previewAccentRef = useRef<string | null>(settings.colorAccent);
   const memorySectionRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     if (!open || scrollTo !== "memory") return;
@@ -118,30 +119,33 @@ export function SettingsDialog({
     return () => cancelAnimationFrame(frame);
   }, [open, scrollTo, onScrolled]);
 
+  // Hydrate draft state only when the dialog opens — not on every settings
+  // change while open (e.g. deleting a card clears activeCharacterId).
   useEffect(() => {
-    if (open) {
-      setTab(initialTab);
-      setName(settings.name);
-      setInstructions(settings.customInstructions);
-      setActiveCharacterId(settings.activeCharacterId);
-      setProvider(settings.provider);
-      setApiKey(settings.openRouterApiKey);
-      setModel(settings.model);
-      setOllamaBaseUrl(settings.ollamaBaseUrl);
-      setOllamaModel(settings.ollamaModel);
-      setReasoningEnabled(settings.reasoning.enabled);
-      setReasoningEffort(settings.reasoning.effort);
-      setShowReasoning(settings.reasoning.showInResponse);
-      setCollapseReasoning(settings.reasoning.collapseByDefault);
-      setTitleGeneration(settings.titleGeneration);
-      setMemorySettings(settings.memory);
-      setWebSearchSettings(settings.webSearch);
-      setPromptCaching(settings.promptCaching);
-      setZdrOnly(settings.zdrOnly);
-      setTtsVoice(settings.tts.voice);
-      setColorAccent(settings.colorAccent);
-      previewAccentRef.current = settings.colorAccent;
-    }
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!justOpened) return;
+    setTab(initialTab);
+    setName(settings.name);
+    setInstructions(settings.customInstructions);
+    setActiveCharacterId(settings.activeCharacterId);
+    setProvider(settings.provider);
+    setApiKey(settings.openRouterApiKey);
+    setModel(settings.model);
+    setOllamaBaseUrl(settings.ollamaBaseUrl);
+    setOllamaModel(settings.ollamaModel);
+    setReasoningEnabled(settings.reasoning.enabled);
+    setReasoningEffort(settings.reasoning.effort);
+    setShowReasoning(settings.reasoning.showInResponse);
+    setCollapseReasoning(settings.reasoning.collapseByDefault);
+    setTitleGeneration(settings.titleGeneration);
+    setMemorySettings(settings.memory);
+    setWebSearchSettings(settings.webSearch);
+    setPromptCaching(settings.promptCaching);
+    setZdrOnly(settings.zdrOnly);
+    setTtsVoice(settings.tts.voice);
+    setColorAccent(settings.colorAccent);
+    previewAccentRef.current = settings.colorAccent;
   }, [open, settings, initialTab]);
 
   const previewAccent = (next: string | null) => {

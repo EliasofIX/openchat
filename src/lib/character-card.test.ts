@@ -46,36 +46,50 @@ function pngChunk(type: string, data: Uint8Array): Uint8Array {
 }
 
 function buildPngWithText(keyword: string, text: string, compress = false): Uint8Array {
+  return buildPngWithTexts([{ keyword, text, compress }]);
+}
+
+function buildPngWithTexts(
+  entries: Array<{ keyword: string; text: string; compress?: boolean }>,
+): Uint8Array {
   const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
   // Minimal 1×1 IHDR
   const ihdr = pngChunk(
     "IHDR",
     new Uint8Array([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]),
   );
-  const keywordBytes = new TextEncoder().encode(keyword);
-  let textChunk: Uint8Array;
-  if (compress) {
-    const compressed = deflateSync(Buffer.from(text, "latin1"));
-    const data = new Uint8Array(keywordBytes.length + 2 + compressed.length);
-    data.set(keywordBytes, 0);
-    data[keywordBytes.length] = 0;
-    data[keywordBytes.length + 1] = 0; // deflate
-    data.set(compressed, keywordBytes.length + 2);
-    textChunk = pngChunk("zTXt", data);
-  } else {
+  const textChunks = entries.map(({ keyword, text, compress }) => {
+    const keywordBytes = new TextEncoder().encode(keyword);
+    if (compress) {
+      const compressed = deflateSync(Buffer.from(text, "latin1"));
+      const data = new Uint8Array(keywordBytes.length + 2 + compressed.length);
+      data.set(keywordBytes, 0);
+      data[keywordBytes.length] = 0;
+      data[keywordBytes.length + 1] = 0; // deflate
+      data.set(compressed, keywordBytes.length + 2);
+      return pngChunk("zTXt", data);
+    }
     const textBytes = new TextEncoder().encode(text);
     const data = new Uint8Array(keywordBytes.length + 1 + textBytes.length);
     data.set(keywordBytes, 0);
     data[keywordBytes.length] = 0;
     data.set(textBytes, keywordBytes.length + 1);
-    textChunk = pngChunk("tEXt", data);
-  }
+    return pngChunk("tEXt", data);
+  });
   const iend = pngChunk("IEND", new Uint8Array());
-  const out = new Uint8Array(sig.length + ihdr.length + textChunk.length + iend.length);
+  const total =
+    sig.length +
+    ihdr.length +
+    textChunks.reduce((n, c) => n + c.length, 0) +
+    iend.length;
+  const out = new Uint8Array(total);
   let o = 0;
   out.set(sig, o); o += sig.length;
   out.set(ihdr, o); o += ihdr.length;
-  out.set(textChunk, o); o += textChunk.length;
+  for (const chunk of textChunks) {
+    out.set(chunk, o);
+    o += chunk.length;
+  }
   out.set(iend, o);
   return out;
 }
@@ -235,5 +249,65 @@ describe("parseCharacterCardFile", () => {
     const result = await parseCharacterCardFile(file);
     assert.equal(result.card.spec, "chara_card_v3");
     assert.equal(result.card.data.name, "V3");
+  });
+
+  it("rejects oversized files", async () => {
+    const { MAX_CARD_FILE_BYTES } = await import("@/lib/character-card");
+    const huge = new Uint8Array(MAX_CARD_FILE_BYTES + 1);
+    const file = new File([huge], "big.json", { type: "application/json" });
+    await assert.rejects(() => parseCharacterCardFile(file), /too large/i);
+  });
+
+  it("rejects zTXt bombs on chara chunks", async () => {
+    const { MAX_ZTXT_INFLATED_BYTES } = await import("@/lib/character-card");
+    // Highly compressible payload that inflates past the cap
+    const bomb = "A".repeat(MAX_ZTXT_INFLATED_BYTES + 4096);
+    const png = buildPngWithText("chara", bomb, true);
+    const file = new File([png], "bomb.png", { type: "image/png" });
+    await assert.rejects(() => parseCharacterCardFile(file), /too large/i);
+  });
+
+  it("ignores non-card zTXt chunks (no forced inflate of decoys)", async () => {
+    const payload = {
+      spec: "chara_card_v2",
+      spec_version: "2.0",
+      data: {
+        name: "Safe",
+        description: "",
+        personality: "",
+        scenario: "",
+        first_mes: "",
+        mes_example: "",
+        system_prompt: "",
+        post_history_instructions: "",
+        alternate_greetings: [],
+        creator_notes: "",
+        tags: [],
+        creator: "",
+        character_version: "",
+        extensions: {},
+      },
+    };
+    const b64 = Buffer.from(JSON.stringify(payload), "utf8").toString("base64");
+    // Decoy compressed chunk first — must not be inflated
+    const png = buildPngWithTexts([
+      { keyword: "comment", text: "A".repeat(100_000), compress: true },
+      { keyword: "chara", text: b64, compress: false },
+    ]);
+    const file = new File([png], "decoy.png", { type: "image/png" });
+    const result = await parseCharacterCardFile(file);
+    assert.equal(result.card.data.name, "Safe");
+  });
+
+  it("truncates oversized prompt fields", () => {
+    const card = normalizeCharacterCardJson({
+      name: "x",
+      description: "D".repeat(200_000),
+      personality: "",
+      scenario: "",
+      first_mes: "",
+      mes_example: "",
+    });
+    assert.equal(card.data.description.length, 100_000);
   });
 });
