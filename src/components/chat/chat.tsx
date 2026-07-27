@@ -302,8 +302,10 @@ export function Chat() {
     if (!initial && !changed) return;
     if (chat.messages.some((m) => m.role === "user")) return;
 
-    // Initial hydrate: only seed a brand-new empty composer (no loaded history).
+    // Initial hydrate: only seed a brand-new empty composer — never race
+    // loadConversation and overwrite a saved chat that hasn't painted yet.
     if (initial) {
+      if (conv.activeId != null) return;
       if (chat.messages.length > 0) return;
       if (!id) return;
       const greeting = makeGreetingMessages();
@@ -321,6 +323,7 @@ export function Chat() {
     settingsHook.hydrated,
     charactersHook.hydrated,
     conv.hydrated,
+    conv.activeId,
     settingsHook.settings.activeCharacterId,
     chat.isStreaming,
     chat.messages,
@@ -502,6 +505,7 @@ export function Chat() {
             onSend={onSend}
             onStop={chat.stop}
             resetSignal={composerReset}
+            ready={storageReady}
           />
         </div>
       </div>

@@ -36,6 +36,8 @@ type Props = {
   onStop: () => void;
   /** Increment to clear the draft (e.g. new chat). */
   resetSignal?: number;
+  /** When false, block send so drafts aren't cleared during hydration. */
+  ready?: boolean;
 };
 
 function toMessageAttachments(
@@ -69,6 +71,7 @@ export function ChatComposer({
   onSend,
   onStop,
   resetSignal = 0,
+  ready = true,
 }: Props) {
   const [input, setInput] = useState("");
   const deferredInput = useDeferredValue(input);
@@ -220,6 +223,7 @@ export function ChatComposer({
           onSubmit={onSubmit}
           onStop={onStop}
           isStreaming={isStreaming}
+          disabled={!ready}
           attachments={attachmentsHook.attachments}
           onAddFiles={(files) => void attachmentsHook.addFiles(files)}
           onRemoveAttachment={attachmentsHook.remove}
