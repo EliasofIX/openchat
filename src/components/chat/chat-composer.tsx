@@ -21,6 +21,8 @@ type Props = {
   systemPrompt?: string;
   /** Injected memory user message — counted separately from system. */
   memoryContext?: string;
+  /** Character-card PHI — trailing system message after history. */
+  postHistoryInstructions?: string;
   contextTokens: number | null;
   promptCachingMode?: PromptCachingMode;
   lastCacheUsage?: PromptCacheUsage | null;
@@ -54,6 +56,7 @@ export function ChatComposer({
   isStreaming,
   systemPrompt,
   memoryContext,
+  postHistoryInstructions,
   contextTokens,
   promptCachingMode = "none",
   lastCacheUsage = null,
@@ -99,6 +102,7 @@ export function ChatComposer({
     messages: meterMessages,
     systemPrompt,
     memoryContext,
+    postHistoryInstructions,
     draftText: deferredInput,
     draftAttachments,
     contextTokens,

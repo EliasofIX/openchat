@@ -267,6 +267,21 @@ export function Chat() {
     stickToBottomRef.current = true;
   };
 
+  // Drop a stale activeCharacterId if the card was deleted outside this session.
+  useEffect(() => {
+    if (!settingsHook.hydrated || !charactersHook.hydrated) return;
+    const id = settingsHook.settings.activeCharacterId;
+    if (!id) return;
+    if (charactersHook.characters.some((c) => c.id === id)) return;
+    settingsHook.update({ activeCharacterId: null });
+  }, [
+    settingsHook.hydrated,
+    charactersHook.hydrated,
+    charactersHook.characters,
+    settingsHook.settings.activeCharacterId,
+    settingsHook.update,
+  ]);
+
   // When the user picks (or clears) a character on an empty chat, seed / leave greeting.
   useEffect(() => {
     if (!settingsHook.hydrated || !charactersHook.hydrated) return;
@@ -325,6 +340,9 @@ export function Chat() {
             onImportCharacter={charactersHook.importFile}
             onRemoveCharacter={(id) => {
               void charactersHook.remove(id);
+              if (settingsHook.settings.activeCharacterId === id) {
+                settingsHook.update({ activeCharacterId: null });
+              }
             }}
             initialTab={settingsTab}
             scrollTo={settingsScrollTo}
@@ -448,6 +466,7 @@ export function Chat() {
             isStreaming={chat.isStreaming}
             systemPrompt={stableSystemPrompt}
             memoryContext={memoryContext}
+            postHistoryInstructions={postHistoryInstructions}
             contextTokens={modelCapabilities.capabilities.contextTokens}
             promptCachingMode={modelCapabilities.capabilities.promptCaching}
             lastCacheUsage={lastCacheUsage}

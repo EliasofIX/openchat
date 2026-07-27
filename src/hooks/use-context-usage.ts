@@ -12,6 +12,7 @@ type Options = {
   messages: Message[];
   systemPrompt?: string;
   memoryContext?: string;
+  postHistoryInstructions?: string;
   draftText?: string;
   draftAttachments?: MessageAttachment[];
   contextTokens: number | null;
@@ -33,6 +34,7 @@ export function useContextUsage(options: Options): ContextUsageState {
     messages,
     systemPrompt,
     memoryContext,
+    postHistoryInstructions,
     draftText,
     draftAttachments,
     contextTokens,
@@ -43,6 +45,7 @@ export function useContextUsage(options: Options): ContextUsageState {
     const breakdown = estimateContextBreakdown({
       systemPrompt,
       memoryContext,
+      postHistoryInstructions,
       messages,
       draftText,
       draftAttachments,
@@ -58,6 +61,7 @@ export function useContextUsage(options: Options): ContextUsageState {
     messages,
     systemPrompt,
     memoryContext,
+    postHistoryInstructions,
     draftText,
     draftAttachments,
     contextTokens,
