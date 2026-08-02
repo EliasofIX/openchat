@@ -128,19 +128,35 @@ function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-function probeAudioDurationMs(dataUrl: string): Promise<number> {
+function probeAudioDurationMs(dataUrl: string, timeoutMs = 2_500): Promise<number> {
   return new Promise((resolve, reject) => {
     const audio = new Audio();
+    let settled = false;
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      audio.onloadedmetadata = null;
+      audio.onerror = null;
+      audio.removeAttribute("src");
+      audio.load();
+      fn();
+    };
+    const timer = window.setTimeout(() => {
+      finish(() => reject(new Error("Audio metadata timed out.")));
+    }, timeoutMs);
     audio.preload = "metadata";
     audio.onloadedmetadata = () => {
       const duration = audio.duration;
       if (Number.isFinite(duration) && duration > 0) {
-        resolve(Math.round(duration * 1000));
+        finish(() => resolve(Math.round(duration * 1000)));
         return;
       }
-      reject(new Error("Unknown audio duration."));
+      finish(() => reject(new Error("Unknown audio duration.")));
     };
-    audio.onerror = () => reject(new Error("Could not read audio metadata."));
+    audio.onerror = () => {
+      finish(() => reject(new Error("Could not read audio metadata.")));
+    };
     audio.src = dataUrl;
   });
 }
