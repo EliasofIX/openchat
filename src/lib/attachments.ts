@@ -20,18 +20,17 @@ const MAX_CODE_BYTES = 512 * 1024;
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_ATTACHMENTS = 8;
 
+/** Extension fallback when MIME is empty — avoid video containers (mp4/webm). */
 const AUDIO_EXTENSIONS = new Set([
   "wav",
   "mp3",
   "mpeg",
   "mpga",
   "m4a",
-  "mp4",
   "ogg",
   "oga",
   "flac",
   "aac",
-  "webm",
   "aiff",
   "aif",
 ]);
@@ -51,7 +50,9 @@ function extension(name: string): string {
 }
 
 function isAudioFile(file: File): boolean {
+  if (file.type.startsWith("video/")) return false;
   if (file.type.startsWith("audio/")) return true;
+  // Empty / generic MIME — trust audio-only extensions (not .mp4/.webm).
   return AUDIO_EXTENSIONS.has(extension(file.name));
 }
 
