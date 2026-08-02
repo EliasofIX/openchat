@@ -16,7 +16,13 @@ export function deriveFallbackTitle(messages: Message[]): string {
   const att = first.attachments?.[0];
   if (att) {
     const label =
-      att.kind === "image" ? "Image" : att.kind === "pdf" ? "PDF" : att.name;
+      att.kind === "image"
+        ? "Image"
+        : att.kind === "audio"
+          ? "Audio"
+          : att.kind === "pdf"
+            ? "PDF"
+            : att.name;
     return label.length > 60 ? `${label.slice(0, 60)}…` : label;
   }
 
@@ -46,6 +52,7 @@ function messageTextForTitle(m: Message): string {
   if (!att) return "";
 
   if (att.kind === "image") return `[Image: ${att.name}]`;
+  if (att.kind === "audio") return `[Audio: ${att.name}]`;
   if (att.kind === "pdf") return `[PDF: ${att.name}]`;
   return `[File: ${att.name}]`;
 }

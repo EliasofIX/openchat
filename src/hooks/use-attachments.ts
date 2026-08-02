@@ -12,10 +12,14 @@ import {
   unsupportedReason,
   type ModelCapabilities,
 } from "@/lib/model-capabilities";
-import type { MessageAttachment, PendingAttachment } from "@/lib/types";
+import type { AttachmentKind, MessageAttachment, PendingAttachment } from "@/lib/types";
 
 function makeId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function isCapabilityGated(kind: AttachmentKind): boolean {
+  return kind === "image" || kind === "audio";
 }
 
 function toReady(
@@ -39,7 +43,7 @@ function isSupported(
   capabilities: ModelCapabilities,
   capabilitiesLoading: boolean,
 ): boolean {
-  if (kind !== "image") return true;
+  if (!isCapabilityGated(kind)) return true;
   if (capabilitiesLoading) return true;
   return attachmentSupported(kind, capabilities);
 }
@@ -110,7 +114,8 @@ export function useAttachments(
       if (!kind) continue;
 
       const id = makeId();
-      const previewUrl = kind === "image" ? URL.createObjectURL(file) : undefined;
+      const previewUrl =
+        kind === "image" || kind === "audio" ? URL.createObjectURL(file) : undefined;
 
       let added = false;
       setAttachments((prev) => {

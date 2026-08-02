@@ -1,7 +1,15 @@
 "use client";
 
 import { memo, useState } from "react";
-import { Check, Copy, FileCode2, FileText, Loader2, Volume2 } from "@/components/icons";
+import {
+  AudioLines,
+  Check,
+  Copy,
+  FileCode2,
+  FileText,
+  Loader2,
+  Volume2,
+} from "@/components/icons";
 import { Markdown } from "@/components/markdown-lazy";
 import { useAttachmentBlob } from "@/hooks/use-attachment-blob";
 import { useMessageTts } from "@/hooks/use-message-tts";
@@ -269,6 +277,30 @@ function UserAttachment({ attachment }: { attachment: MessageAttachment }) {
             src={dataUrl}
             alt={attachment.name}
             className="max-h-48 max-w-full object-contain"
+          />
+        </div>
+      );
+    }
+  }
+
+  if (attachment.kind === "audio") {
+    if (loading) {
+      return (
+        <div className="h-14 w-56 animate-pulse rounded-xl border border-primary-foreground/30 bg-primary" />
+      );
+    }
+    if (dataUrl) {
+      return (
+        <div className="flex min-w-[14rem] max-w-full flex-col gap-1.5 rounded-xl border border-primary-foreground/30 bg-primary px-3 py-2 text-primary-foreground">
+          <div className="flex items-center gap-2">
+            <AudioLines size={14} className="shrink-0" />
+            <span className="max-w-[14rem] truncate text-xs">{attachment.name}</span>
+          </div>
+          <audio
+            controls
+            preload="metadata"
+            src={dataUrl}
+            className="h-8 w-full max-w-xs"
           />
         </div>
       );

@@ -4,7 +4,7 @@ import { getBlob } from "@/lib/attachment-store";
 import type { Message, MessageAttachment } from "@/lib/types";
 
 function attachmentPayloadMissing(att: MessageAttachment): boolean {
-  if (att.kind === "image") return !att.dataUrl;
+  if (att.kind === "image" || att.kind === "audio") return !att.dataUrl;
   if (att.kind === "code" || att.kind === "pdf") return !att.textContent;
   return false;
 }

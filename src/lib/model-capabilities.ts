@@ -1,7 +1,10 @@
 import { promptCachingModeForModel, type PromptCachingMode } from "@/lib/prompt-cache";
+import type { AttachmentKind } from "@/lib/types";
 
 export type ModelCapabilities = {
   vision: boolean;
+  /** Native audio input (e.g. Inkling, Gemini) via OpenRouter `input_audio`. */
+  audio: boolean;
   code: boolean;
   pdf: boolean;
   tools: boolean;
@@ -12,6 +15,7 @@ export type ModelCapabilities = {
 
 export const DEFAULT_CAPABILITIES: ModelCapabilities = {
   vision: false,
+  audio: false,
   code: true,
   pdf: true,
   // Opt-in once we know the model supports tools — sending `tools` to a
@@ -23,19 +27,23 @@ export const DEFAULT_CAPABILITIES: ModelCapabilities = {
 };
 
 export function attachmentSupported(
-  kind: "image" | "pdf" | "code",
+  kind: AttachmentKind,
   capabilities: ModelCapabilities,
 ): boolean {
   if (kind === "image") return capabilities.vision;
+  if (kind === "audio") return capabilities.audio;
   return true;
 }
 
 export function unsupportedReason(
-  kind: "image" | "pdf" | "code" | "tools",
+  kind: AttachmentKind | "tools",
   model: string,
 ): string {
   if (kind === "image") {
     return `Images aren't supported by ${model || "this model"}. Choose a vision-capable model.`;
+  }
+  if (kind === "audio") {
+    return `Audio isn't supported by ${model || "this model"}. Choose a model with audio input (e.g. Inkling).`;
   }
   if (kind === "tools") {
     return `${model || "This model"} can't use the save_memory tool. Memories are still injected into the prompt — add them manually in settings.`;
@@ -74,6 +82,7 @@ export function capabilitiesFromOpenRouterModel(
   const supported = model?.supported_parameters ?? [];
   return {
     vision: modalities.includes("image"),
+    audio: modalities.includes("audio"),
     code: true,
     pdf: true,
     tools: supported.includes("tools"),
@@ -130,10 +139,12 @@ export function capabilitiesFromOllamaShow(
   const capabilities = data?.capabilities ?? [];
   const families = data?.details?.families ?? [];
   const vision = capabilities.includes("vision") || families.includes("clip");
+  const audio = capabilities.includes("audio");
   const tools = capabilities.includes("tools");
 
   return {
     vision,
+    audio,
     code: true,
     pdf: true,
     tools,
