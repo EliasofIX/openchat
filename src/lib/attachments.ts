@@ -16,10 +16,27 @@ const CODE_EXTENSIONS = new Set([
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const MAX_CODE_BYTES = 512 * 1024;
+/** ~25 MB — keeps chat payloads manageable; longer clips should be compressed. */
+const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_ATTACHMENTS = 8;
 
+/** Extension fallback when MIME is empty — avoid video containers (mp4/webm). */
+const AUDIO_EXTENSIONS = new Set([
+  "wav",
+  "mp3",
+  "mpeg",
+  "mpga",
+  "m4a",
+  "ogg",
+  "oga",
+  "flac",
+  "aac",
+  "aiff",
+  "aif",
+]);
+
 export const ACCEPTED_FILE_TYPES =
-  "image/*,.pdf,text/*,.js,.jsx,.ts,.tsx,.mjs,.cjs,.py,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cpp,.hpp,.cs,.php,.css,.scss,.less,.html,.htm,.vue,.svelte,.json,.yaml,.yml,.toml,.xml,.md,.txt,.sql,.sh,.bash,.zsh,.dockerfile,.env,.gitignore,.r,.lua,.pl,.ex,.exs,.erl,.hs,.zig,.dart";
+  "image/*,audio/*,.wav,.mp3,.m4a,.ogg,.flac,.aac,.aiff,.aif,.pdf,text/*,.js,.jsx,.ts,.tsx,.mjs,.cjs,.py,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cpp,.hpp,.cs,.php,.css,.scss,.less,.html,.htm,.vue,.svelte,.json,.yaml,.yml,.toml,.xml,.md,.txt,.sql,.sh,.bash,.zsh,.dockerfile,.env,.gitignore,.r,.lua,.pl,.ex,.exs,.erl,.hs,.zig,.dart";
 
 function makeId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -32,8 +49,16 @@ function extension(name: string): string {
   return base.slice(dot + 1).toLowerCase();
 }
 
+function isAudioFile(file: File): boolean {
+  if (file.type.startsWith("video/")) return false;
+  if (file.type.startsWith("audio/")) return true;
+  // Empty / generic MIME — trust audio-only extensions (not .mp4/.webm).
+  return AUDIO_EXTENSIONS.has(extension(file.name));
+}
+
 export function detectAttachmentKind(file: File): AttachmentKind | null {
   if (file.type.startsWith("image/")) return "image";
+  if (isAudioFile(file)) return "audio";
   if (file.type === "application/pdf" || extension(file.name) === "pdf") return "pdf";
   if (file.type.startsWith("text/")) return "code";
   if (CODE_EXTENSIONS.has(extension(file.name))) return "code";
@@ -94,6 +119,72 @@ function capText(text: string, maxBytes: number): string {
   return `${text.slice(0, maxBytes)}\n\n[Truncated — text exceeded storage limit]`;
 }
 
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Could not read audio file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function probeAudioDurationMs(dataUrl: string, timeoutMs = 2_500): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const audio = new Audio();
+    let settled = false;
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      audio.onloadedmetadata = null;
+      audio.onerror = null;
+      audio.removeAttribute("src");
+      audio.load();
+      fn();
+    };
+    const timer = window.setTimeout(() => {
+      finish(() => reject(new Error("Audio metadata timed out.")));
+    }, timeoutMs);
+    audio.preload = "metadata";
+    audio.onloadedmetadata = () => {
+      const duration = audio.duration;
+      if (Number.isFinite(duration) && duration > 0) {
+        finish(() => resolve(Math.round(duration * 1000)));
+        return;
+      }
+      finish(() => reject(new Error("Unknown audio duration.")));
+    };
+    audio.onerror = () => {
+      finish(() => reject(new Error("Could not read audio metadata.")));
+    };
+    audio.src = dataUrl;
+  });
+}
+
+export async function readAudioFile(file: File): Promise<{
+  dataUrl: string;
+  mimeType: string;
+  durationMs?: number;
+}> {
+  if (file.size > MAX_AUDIO_BYTES) {
+    throw new Error("Audio is too large (max 25 MB).");
+  }
+
+  const dataUrl = await fileToDataUrl(file);
+  const mimeType =
+    file.type ||
+    (extension(file.name) === "mp3" ? "audio/mpeg" : `audio/${extension(file.name) || "wav"}`);
+
+  let durationMs: number | undefined;
+  try {
+    durationMs = await probeAudioDurationMs(dataUrl);
+  } catch {
+    /* optional — estimate-context falls back without it */
+  }
+
+  return { dataUrl, mimeType, durationMs };
+}
+
 export async function extractPdfText(file: File): Promise<string> {
   if (file.size > MAX_PDF_BYTES) {
     throw new Error("PDF is too large (max 10 MB).");
@@ -144,6 +235,13 @@ export async function fileToAttachment(
     onCompressing?.();
     const { dataUrl, mimeType } = await compressImage(file);
     const attachment = { ...base, mimeType, dataUrl };
+    await putBlob(attachment.id, { dataUrl });
+    return attachment;
+  }
+
+  if (kind === "audio") {
+    const { dataUrl, mimeType, durationMs } = await readAudioFile(file);
+    const attachment = { ...base, mimeType, dataUrl, durationMs };
     await putBlob(attachment.id, { dataUrl });
     return attachment;
   }

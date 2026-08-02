@@ -2,7 +2,8 @@ export type ChatRole = "system" | "user" | "assistant" | "tool";
 
 export type ChatContentPart =
   | { type: "text"; text: string; cache_control?: { type: "ephemeral"; ttl?: "1h" } }
-  | { type: "image_url"; image_url: { url: string } };
+  | { type: "image_url"; image_url: { url: string } }
+  | { type: "input_audio"; input_audio: { data: string; format: string } };
 
 export type ToolCall = {
   id: string;

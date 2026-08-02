@@ -221,8 +221,10 @@ function safeSetItem(key: string, value: string): boolean {
 }
 
 function stripAttachment(att: MessageAttachment): MessageAttachment {
-  const { id, kind, name, mimeType } = att;
-  return { id, kind, name, mimeType };
+  const { id, kind, name, mimeType, durationMs } = att;
+  return durationMs != null
+    ? { id, kind, name, mimeType, durationMs }
+    : { id, kind, name, mimeType };
 }
 
 export function stripMessageForStorage(message: Message): Message {

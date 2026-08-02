@@ -4,12 +4,17 @@ import { useEffect, useState } from "react";
 import { getBlob } from "@/lib/attachment-store";
 import type { MessageAttachment } from "@/lib/types";
 
+function needsBlobHydration(attachment: MessageAttachment): boolean {
+  return (
+    (attachment.kind === "image" || attachment.kind === "audio") &&
+    !attachment.dataUrl
+  );
+}
+
 export function useAttachmentBlob(attachment: MessageAttachment) {
   const [dataUrl, setDataUrl] = useState(attachment.dataUrl);
   const [textContent, setTextContent] = useState(attachment.textContent);
-  const [loading, setLoading] = useState(
-    attachment.kind === "image" && !attachment.dataUrl,
-  );
+  const [loading, setLoading] = useState(needsBlobHydration(attachment));
 
   useEffect(() => {
     if (attachment.dataUrl || attachment.textContent) {
@@ -20,7 +25,7 @@ export function useAttachmentBlob(attachment: MessageAttachment) {
     }
 
     let cancelled = false;
-    setLoading(attachment.kind === "image");
+    setLoading(needsBlobHydration(attachment));
 
     void getBlob(attachment.id).then((blob) => {
       if (cancelled) return;

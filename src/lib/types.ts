@@ -2,7 +2,7 @@
 
 export type Role = "user" | "assistant" | "system";
 
-export type AttachmentKind = "image" | "pdf" | "code";
+export type AttachmentKind = "image" | "pdf" | "code" | "audio";
 
 export type MessageAttachment = {
   id: string;
@@ -11,6 +11,8 @@ export type MessageAttachment = {
   mimeType: string;
   dataUrl?: string;
   textContent?: string;
+  /** Audio duration when known — kept in localStorage (small); blobs stay in IDB. */
+  durationMs?: number;
 };
 
 export type PendingAttachment = MessageAttachment & {

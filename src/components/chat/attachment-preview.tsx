@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, FileCode2, FileText, Loader2, X } from "@/components/icons";
+import { AlertCircle, AudioLines, FileCode2, FileText, Loader2, X } from "@/components/icons";
 import { cn, touchVisible } from "@/lib/utils";
 import type { PendingAttachment } from "@/lib/types";
 
@@ -50,6 +50,10 @@ function AttachmentChip({
             alt=""
             className={cn("size-full object-cover", isLoading && "opacity-50")}
           />
+        ) : att.kind === "audio" ? (
+          <div className="grid size-full place-items-center text-muted-foreground">
+            <AudioLines size={16} />
+          </div>
         ) : att.kind === "pdf" ? (
           <div className="grid size-full place-items-center text-muted-foreground">
             <FileText size={16} />

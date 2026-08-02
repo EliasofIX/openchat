@@ -50,6 +50,9 @@ function buildTooltip(
   if (breakdown.images > 0) {
     lines.push(`Images (estimated): ~${formatTokenCount(breakdown.images)}`);
   }
+  if (breakdown.audio > 0) {
+    lines.push(`Audio (estimated): ~${formatTokenCount(breakdown.audio)}`);
+  }
   lines.push("", "Context estimate uses a chars/4 heuristic.");
 
   if (promptCaching?.enabled && promptCachingMode && promptCachingMode !== "none") {

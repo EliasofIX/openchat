@@ -66,4 +66,29 @@ describe("estimateContextBreakdown", () => {
     });
     assert.equal(breakdown.memory, 0);
   });
+
+  it("estimates audio tokens from duration when available", () => {
+    const messages: Message[] = [
+      {
+        id: "u1",
+        role: "user",
+        content: "Listen",
+        attachments: [
+          {
+            id: "a1",
+            kind: "audio",
+            name: "clip.wav",
+            mimeType: "audio/wav",
+            dataUrl: "data:audio/wav;base64,UklGRiQA",
+            durationMs: 10_000,
+          },
+        ],
+        createdAt: 1,
+      },
+    ];
+    const breakdown = estimateContextBreakdown({ messages });
+    // 10s * 32 tok/s = 320
+    assert.equal(breakdown.audio, 320);
+    assert.ok(breakdown.total >= breakdown.audio + breakdown.messages);
+  });
 });

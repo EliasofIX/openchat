@@ -98,7 +98,7 @@ export function ChatInput({
           onClick={() => fileRef.current?.click()}
           disabled={isStreaming || disabled}
           aria-label="Attach files"
-          title="Attach images, PDFs, or code files"
+          title="Attach images, audio, PDFs, or code files"
           className={cn(
             "mb-0.5 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition coarse:size-11",
             "hover:bg-accent hover:text-foreground disabled:opacity-40",
