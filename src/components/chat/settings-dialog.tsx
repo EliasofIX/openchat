@@ -78,6 +78,9 @@ export function SettingsDialog({
   const [model, setModel] = useState(settings.model);
   const [ollamaBaseUrl, setOllamaBaseUrl] = useState(settings.ollamaBaseUrl);
   const [ollamaModel, setOllamaModel] = useState(settings.ollamaModel);
+  const [customBaseUrl, setCustomBaseUrl] = useState(settings.customBaseUrl);
+  const [customApiKey, setCustomApiKey] = useState(settings.customApiKey);
+  const [customModel, setCustomModel] = useState(settings.customModel);
   const [reasoningEnabled, setReasoningEnabled] = useState(settings.reasoning.enabled);
   const [reasoningEffort, setReasoningEffort] = useState(settings.reasoning.effort);
   const [showReasoning, setShowReasoning] = useState(settings.reasoning.showInResponse);
@@ -113,6 +116,9 @@ export function SettingsDialog({
       setModel(settings.model);
       setOllamaBaseUrl(settings.ollamaBaseUrl);
       setOllamaModel(settings.ollamaModel);
+      setCustomBaseUrl(settings.customBaseUrl);
+      setCustomApiKey(settings.customApiKey);
+      setCustomModel(settings.customModel);
       setReasoningEnabled(settings.reasoning.enabled);
       setReasoningEffort(settings.reasoning.effort);
       setShowReasoning(settings.reasoning.showInResponse);
@@ -148,6 +154,9 @@ export function SettingsDialog({
       model: model.trim(),
       ollamaBaseUrl: ollamaBaseUrl.trim(),
       ollamaModel: ollamaModel.trim(),
+      customBaseUrl: customBaseUrl.trim(),
+      customApiKey: customApiKey.trim(),
+      customModel: customModel.trim(),
       reasoning: {
         enabled: reasoningEnabled,
         effort: reasoningEffort,
@@ -355,6 +364,12 @@ export function SettingsDialog({
                 onOllamaBaseUrlChange={setOllamaBaseUrl}
                 ollamaModel={ollamaModel}
                 onOllamaModelChange={setOllamaModel}
+                customBaseUrl={customBaseUrl}
+                onCustomBaseUrlChange={setCustomBaseUrl}
+                customApiKey={customApiKey}
+                onCustomApiKeyChange={setCustomApiKey}
+                customModel={customModel}
+                onCustomModelChange={setCustomModel}
                 promptCaching={promptCaching}
                 onPromptCachingChange={setPromptCaching}
                 zdrOnly={zdrOnly}
@@ -369,6 +384,8 @@ export function SettingsDialog({
                   setTitleGeneration((prev) => ({ ...prev, ...patch }))
                 }
                 ollamaBaseUrl={ollamaBaseUrl}
+                customBaseUrl={customBaseUrl}
+                customApiKey={customApiKey}
               />
             </div>
           )}

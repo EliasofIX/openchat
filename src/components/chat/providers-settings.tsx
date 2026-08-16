@@ -1,10 +1,15 @@
 "use client";
 
-import { Check, ExternalLink, Eye, EyeOff, HardDrive, KeyRound, Loader2, RefreshCw, Sparkles } from "@/components/icons";
+import { Check, ExternalLink, Eye, EyeOff, Globe, HardDrive, KeyRound, Loader2, RefreshCw, Sparkles } from "@/components/icons";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DEFAULT_OLLAMA_BASE_URL, fetchOllamaModels, PROVIDER_LABELS } from "@/lib/providers";
+import {
+  DEFAULT_OLLAMA_BASE_URL,
+  fetchCustomModels,
+  fetchOllamaModels,
+  PROVIDER_LABELS,
+} from "@/lib/providers";
 import type { ModelProvider, PromptCachingSettings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { SettingsField, SettingsSection, SettingsToggleRow } from "./settings-ui";
@@ -20,6 +25,12 @@ type Props = {
   onOllamaBaseUrlChange: (value: string) => void;
   ollamaModel: string;
   onOllamaModelChange: (value: string) => void;
+  customBaseUrl: string;
+  onCustomBaseUrlChange: (value: string) => void;
+  customApiKey: string;
+  onCustomApiKeyChange: (value: string) => void;
+  customModel: string;
+  onCustomModelChange: (value: string) => void;
   promptCaching: PromptCachingSettings;
   onPromptCachingChange: (value: PromptCachingSettings) => void;
   zdrOnly: boolean;
@@ -37,6 +48,12 @@ export function ProvidersSettings({
   onOllamaBaseUrlChange,
   ollamaModel,
   onOllamaModelChange,
+  customBaseUrl,
+  onCustomBaseUrlChange,
+  customApiKey,
+  onCustomApiKeyChange,
+  customModel,
+  onCustomModelChange,
   promptCaching,
   onPromptCachingChange,
   zdrOnly,
@@ -46,6 +63,9 @@ export function ProvidersSettings({
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState<string | null>(null);
+  const [customModels, setCustomModels] = useState<string[]>([]);
+  const [customModelsLoading, setCustomModelsLoading] = useState(false);
+  const [customModelsError, setCustomModelsError] = useState<string | null>(null);
 
   const loadOllamaModels = useCallback(async () => {
     setModelsLoading(true);
@@ -65,6 +85,24 @@ export function ProvidersSettings({
     }
   }, [ollamaBaseUrl, ollamaModel, onOllamaModelChange]);
 
+  const loadCustomModels = useCallback(async () => {
+    setCustomModelsLoading(true);
+    setCustomModelsError(null);
+    try {
+      const models = await fetchCustomModels(customBaseUrl, customApiKey);
+      const names = models.map((entry) => entry.name);
+      setCustomModels(names);
+      if (names.length > 0 && !names.includes(customModel.trim()) && !customModel.trim()) {
+        onCustomModelChange(names[0]);
+      }
+    } catch (err) {
+      setCustomModels([]);
+      setCustomModelsError((err as Error).message);
+    } finally {
+      setCustomModelsLoading(false);
+    }
+  }, [customBaseUrl, customApiKey, customModel, onCustomModelChange]);
+
   useEffect(() => {
     if (provider === "ollama") {
       void loadOllamaModels();
@@ -77,7 +115,7 @@ export function ProvidersSettings({
         <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
           Choose where chat requests are sent.
         </p>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <ProviderCard
             icon={Sparkles}
             label={PROVIDER_LABELS.openrouter}
@@ -91,6 +129,13 @@ export function ProvidersSettings({
             description="Local models on your machine"
             selected={provider === "ollama"}
             onSelect={() => onProviderChange("ollama")}
+          />
+          <ProviderCard
+            icon={Globe}
+            label={PROVIDER_LABELS.custom}
+            description="OpenAI-compatible endpoint"
+            selected={provider === "custom"}
+            onSelect={() => onProviderChange("custom")}
           />
         </div>
       </section>
@@ -222,7 +267,7 @@ export function ProvidersSettings({
             onChange={onZdrOnlyChange}
           />
         </SettingsSection>
-      ) : (
+      ) : provider === "ollama" ? (
         <SettingsSection
           icon={HardDrive}
           title="Ollama"
@@ -307,6 +352,123 @@ export function ProvidersSettings({
             {!modelsError && ollamaModels.length > 0 && (
               <p className="mt-2 text-[11px] text-muted-foreground">
                 {ollamaModels.length} model{ollamaModels.length === 1 ? "" : "s"} available
+              </p>
+            )}
+          </SettingsField>
+        </SettingsSection>
+      ) : (
+        <SettingsSection
+          icon={Globe}
+          title="Custom URL"
+          description="Any OpenAI-compatible Chat Completions endpoint — LM Studio, vLLM, Groq, OpenAI, and similar servers."
+        >
+          <SettingsField
+            label="Base URL"
+            hint={
+              <span>
+                The API root before <code className="text-[10px]">/chat/completions</code>.
+                Examples: <code className="text-[10px]">http://localhost:1234/v1</code>,{" "}
+                <code className="text-[10px]">https://api.openai.com/v1</code>,{" "}
+                <code className="text-[10px]">https://api.groq.com/openai/v1</code>.
+              </span>
+            }
+          >
+            <Input
+              type="url"
+              value={customBaseUrl}
+              onChange={(e) => onCustomBaseUrlChange(e.target.value)}
+              placeholder="http://localhost:1234/v1"
+              className="font-mono text-xs"
+              spellCheck={false}
+            />
+          </SettingsField>
+
+          <SettingsField
+            label="API key"
+            hint="Optional. Leave blank for local servers that do not need auth."
+          >
+            <div className="relative">
+              <KeyRound
+                size={14}
+                className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                type={showApiKey ? "text" : "password"}
+                value={customApiKey}
+                onChange={(e) => onCustomApiKeyChange(e.target.value)}
+                placeholder="sk-…"
+                className="pl-8 pr-9 font-mono text-xs"
+                autoComplete="off"
+              />
+              <button
+                type="button"
+                onClick={() => setShowApiKey((v) => !v)}
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                aria-label={showApiKey ? "Hide API key" : "Show API key"}
+              >
+                {showApiKey ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            </div>
+          </SettingsField>
+
+          <SettingsField
+            label="Model"
+            hint="The model id your server expects. Refresh to list models from GET /models when the server supports it."
+          >
+            <div className="flex gap-2">
+              {customModels.length > 0 ? (
+                <select
+                  value={customModel}
+                  onChange={(e) => onCustomModelChange(e.target.value)}
+                  className={cn(
+                    "h-8 min-w-0 flex-1 rounded-lg border border-border bg-muted px-2.5 text-xs text-foreground outline-none",
+                    "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+                  )}
+                >
+                  <option value="">Select a model…</option>
+                  {customModel.trim() && !customModels.includes(customModel.trim()) && (
+                    <option value={customModel.trim()}>{customModel.trim()}</option>
+                  )}
+                  {customModels.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <Input
+                  type="text"
+                  value={customModel}
+                  onChange={(e) => onCustomModelChange(e.target.value)}
+                  placeholder="gpt-4o-mini"
+                  className="font-mono text-xs"
+                  spellCheck={false}
+                />
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void loadCustomModels()}
+                disabled={customModelsLoading}
+                className="shrink-0 gap-1.5"
+              >
+                {customModelsLoading ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <RefreshCw size={13} />
+                )}
+                Refresh
+              </Button>
+            </div>
+            {customModelsError && (
+              <p className="mt-2 text-[11px] leading-relaxed text-destructive">
+                {customModelsError}
+              </p>
+            )}
+            {!customModelsError && customModels.length > 0 && (
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                {customModels.length} model{customModels.length === 1 ? "" : "s"} available
               </p>
             )}
           </SettingsField>

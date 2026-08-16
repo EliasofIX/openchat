@@ -113,6 +113,8 @@ export function Chat() {
     model: activeModel,
     apiKey: settingsHook.settings.openRouterApiKey,
     ollamaBaseUrl: settingsHook.settings.ollamaBaseUrl,
+    customBaseUrl: settingsHook.settings.customBaseUrl,
+    customApiKey: settingsHook.settings.customApiKey,
     reasoning: settingsHook.settings.reasoning,
     enabledTools,
     promptCaching: settingsHook.settings.promptCaching,

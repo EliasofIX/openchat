@@ -1,12 +1,17 @@
 import { createAiClient } from "@/lib/ai-client";
 import { openRouterZdrProvider } from "@/lib/openrouter";
-import { DEFAULT_OLLAMA_BASE_URL, normalizeOllamaBaseUrl } from "@/lib/providers";
+import {
+  DEFAULT_OLLAMA_BASE_URL,
+  normalizeOllamaBaseUrl,
+  parseCustomBaseUrl,
+} from "@/lib/providers";
 import type { ModelProvider } from "@/lib/types";
 
 const DEFAULT_MODEL = process.env.DEFAULT_MODEL ?? "x-ai/grok-4.3";
 const DEFAULT_TITLE_MODEL =
   process.env.DEFAULT_TITLE_MODEL ?? "google/gemini-2.0-flash-001";
 const DEFAULT_OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "";
+const DEFAULT_CUSTOM_MODEL = process.env.CUSTOM_MODEL ?? "";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Open AI Chat UI";
 
@@ -21,6 +26,8 @@ export type CompletionOptions = {
   messages: CompletionMessage[];
   apiKey?: string;
   ollamaBaseUrl?: string;
+  customBaseUrl?: string;
+  customApiKey?: string;
   /** When true, use DEFAULT_TITLE_MODEL instead of DEFAULT_MODEL for OpenRouter. */
   useTitleDefault?: boolean;
   zdrOnly?: boolean;
@@ -44,8 +51,24 @@ function createOllamaClient(baseUrl: string) {
   });
 }
 
+function createCustomClient(baseUrl: string, apiKey?: string) {
+  return createAiClient({
+    apiKey: apiKey?.trim() ?? "",
+    baseURL: parseCustomBaseUrl(baseUrl),
+  });
+}
+
 export async function completeChat(options: CompletionOptions): Promise<string> {
-  const { provider, messages, apiKey, ollamaBaseUrl, useTitleDefault, zdrOnly } = options;
+  const {
+    provider,
+    messages,
+    apiKey,
+    ollamaBaseUrl,
+    customBaseUrl,
+    customApiKey,
+    useTitleDefault,
+    zdrOnly,
+  } = options;
 
   if (provider === "ollama") {
     const baseUrl = normalizeOllamaBaseUrl(
@@ -57,6 +80,23 @@ export async function completeChat(options: CompletionOptions): Promise<string> 
     }
 
     const client = createOllamaClient(baseUrl);
+    const response = await client.complete({
+      model: resolvedModel,
+      messages,
+    });
+    return response.choices[0]?.message?.content?.trim() ?? "";
+  }
+
+  if (provider === "custom") {
+    const resolvedModel = options.model?.trim() || DEFAULT_CUSTOM_MODEL;
+    if (!resolvedModel) {
+      throw new Error("No custom model selected for title generation.");
+    }
+
+    const client = createCustomClient(
+      customBaseUrl?.trim() || process.env.CUSTOM_BASE_URL || "",
+      customApiKey?.trim() || process.env.CUSTOM_API_KEY,
+    );
     const response = await client.complete({
       model: resolvedModel,
       messages,

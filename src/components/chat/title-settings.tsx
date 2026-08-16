@@ -1,10 +1,15 @@
 "use client";
 
-import { Check, ExternalLink, HardDrive, Loader2, RefreshCw, Sparkles, Type } from "@/components/icons";
+import { Check, ExternalLink, Globe, HardDrive, Loader2, RefreshCw, Sparkles, Type } from "@/components/icons";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DEFAULT_OLLAMA_BASE_URL, fetchOllamaModels, PROVIDER_LABELS } from "@/lib/providers";
+import {
+  DEFAULT_OLLAMA_BASE_URL,
+  fetchCustomModels,
+  fetchOllamaModels,
+  PROVIDER_LABELS,
+} from "@/lib/providers";
 import type { ModelProvider, TitleGenerationSettings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { SettingsField, SettingsSection, SettingsToggleRow } from "./settings-ui";
@@ -13,16 +18,23 @@ type Props = {
   titleGeneration: TitleGenerationSettings;
   onTitleGenerationChange: (patch: Partial<TitleGenerationSettings>) => void;
   ollamaBaseUrl: string;
+  customBaseUrl: string;
+  customApiKey: string;
 };
 
 export function TitleSettings({
   titleGeneration,
   onTitleGenerationChange,
   ollamaBaseUrl,
+  customBaseUrl,
+  customApiKey,
 }: Props) {
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState<string | null>(null);
+  const [customModels, setCustomModels] = useState<string[]>([]);
+  const [customModelsLoading, setCustomModelsLoading] = useState(false);
+  const [customModelsError, setCustomModelsError] = useState<string | null>(null);
 
   const loadOllamaModels = useCallback(async () => {
     setModelsLoading(true);
@@ -47,6 +59,35 @@ export function TitleSettings({
     }
   }, [ollamaBaseUrl, onTitleGenerationChange, titleGeneration.model, titleGeneration.provider]);
 
+  const loadCustomModels = useCallback(async () => {
+    setCustomModelsLoading(true);
+    setCustomModelsError(null);
+    try {
+      const models = await fetchCustomModels(customBaseUrl, customApiKey);
+      const names = models.map((entry) => entry.name);
+      setCustomModels(names);
+      if (
+        names.length > 0 &&
+        titleGeneration.provider === "custom" &&
+        !names.includes(titleGeneration.model.trim()) &&
+        !titleGeneration.model.trim()
+      ) {
+        onTitleGenerationChange({ model: names[0] });
+      }
+    } catch (err) {
+      setCustomModels([]);
+      setCustomModelsError((err as Error).message);
+    } finally {
+      setCustomModelsLoading(false);
+    }
+  }, [
+    customApiKey,
+    customBaseUrl,
+    onTitleGenerationChange,
+    titleGeneration.model,
+    titleGeneration.provider,
+  ]);
+
   useEffect(() => {
     if (titleGeneration.provider === "ollama" && titleGeneration.enabled) {
       void loadOllamaModels();
@@ -69,7 +110,7 @@ export function TitleSettings({
       {titleGeneration.enabled && (
         <div className="space-y-3 rounded-xl border border-border bg-muted p-3">
           <SettingsField label="Provider">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <ProviderCard
                 icon={Sparkles}
                 label={PROVIDER_LABELS.openrouter}
@@ -84,9 +125,16 @@ export function TitleSettings({
                 selected={titleGeneration.provider === "ollama"}
                 onSelect={() => onTitleGenerationChange({ provider: "ollama" })}
               />
+              <ProviderCard
+                icon={Globe}
+                label={PROVIDER_LABELS.custom}
+                description="Same custom URL"
+                selected={titleGeneration.provider === "custom"}
+                onSelect={() => onTitleGenerationChange({ provider: "custom" })}
+              />
             </div>
             <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-              Uses the same API key and Ollama URL from Model providers.
+              Uses the API keys and URLs from Model providers.
             </p>
           </SettingsField>
 
@@ -117,7 +165,7 @@ export function TitleSettings({
                 spellCheck={false}
               />
             </SettingsField>
-          ) : (
+          ) : titleGeneration.provider === "ollama" ? (
             <SettingsField
               label="Title model"
               hint={
@@ -172,6 +220,66 @@ export function TitleSettings({
               </div>
               {modelsError && (
                 <p className="mt-2 text-[11px] leading-relaxed text-destructive">{modelsError}</p>
+              )}
+            </SettingsField>
+          ) : (
+            <SettingsField
+              label="Title model"
+              hint="Uses the custom URL and key from Model providers. Refresh to list GET /models."
+            >
+              <div className="flex gap-2">
+                {customModels.length > 0 ? (
+                  <select
+                    value={titleGeneration.model}
+                    onChange={(e) => onTitleGenerationChange({ model: e.target.value })}
+                    className={cn(
+                      "h-8 min-w-0 flex-1 rounded-lg border border-border bg-muted px-2.5 text-xs text-foreground outline-none",
+                      "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+                    )}
+                  >
+                    <option value="">Select a model…</option>
+                    {titleGeneration.model.trim() &&
+                      !customModels.includes(titleGeneration.model.trim()) && (
+                        <option value={titleGeneration.model.trim()}>
+                          {titleGeneration.model.trim()}
+                        </option>
+                      )}
+                    {customModels.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    type="text"
+                    value={titleGeneration.model}
+                    onChange={(e) => onTitleGenerationChange({ model: e.target.value })}
+                    placeholder="Same as chat model"
+                    className="font-mono text-xs"
+                    spellCheck={false}
+                  />
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void loadCustomModels()}
+                  disabled={customModelsLoading}
+                  className="shrink-0 gap-1.5"
+                >
+                  {customModelsLoading ? (
+                    <Loader2 size={13} className="animate-spin" />
+                  ) : (
+                    <RefreshCw size={13} />
+                  )}
+                  Refresh
+                </Button>
+              </div>
+              {customModelsError && (
+                <p className="mt-2 text-[11px] leading-relaxed text-destructive">
+                  {customModelsError}
+                </p>
               )}
             </SettingsField>
           )}

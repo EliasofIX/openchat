@@ -28,7 +28,7 @@ export function useModelCapabilities(options: Options) {
 
   useEffect(() => {
     const model = options.model.trim();
-    if (!model) {
+    if (!model || options.provider === "custom") {
       setCapabilities(DEFAULT_CAPABILITIES);
       setLoading(false);
       setError(null);

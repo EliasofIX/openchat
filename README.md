@@ -4,7 +4,7 @@ A minimal, **forkable** open-source AI chat UI.
 
 - Next.js 16 (App Router) + TypeScript
 - Tailwind v4 + shadcn-style tokens
-- **OpenRouter** by default (swap to Ollama, Anthropic, Groq, or your own endpoint)
+- **OpenRouter** by default (swap to Ollama or a custom OpenAI-compatible URL in settings)
 - Streaming, Markdown + LaTeX, code-block copy, dark mode, conversation history
 - No Vercel AI SDK, no LangChain, no magic — ~100 lines of streaming code
 
@@ -95,9 +95,13 @@ exactly what's happening.
 ## Swapping providers
 
 Want to use Anthropic, Groq, an Ollama instance on your laptop, or your own
-inference endpoint? Edit **one file**: `src/app/api/chat/route.ts`.
+inference endpoint? For any **OpenAI-compatible** Chat Completions server, pick
+**Custom URL** in Settings → Model providers (base URL, optional key, model id).
+Ollama has its own provider card. Native Anthropic/Gemini APIs still mean editing
+`src/app/api/chat/route.ts` and streaming their chunks through the same
+`ReadableStream` pattern.
 
-### Local Ollama (or any compatible chat API server)
+### Local Ollama
 
 ```ts
 const client = createOllamaClient("http://localhost:11434");
@@ -121,6 +125,9 @@ the template).
 | --- | --- | --- | --- |
 | `OPENROUTER_API_KEY` | yes | — | Your OpenRouter API key. Server-only. |
 | `DEFAULT_MODEL` | no | `x-ai/grok-4.3` | Any OpenRouter model id. |
+| `CUSTOM_BASE_URL` | no | — | Fallback OpenAI-compatible API root for Custom URL. |
+| `CUSTOM_API_KEY` | no | — | Optional key for the custom provider. |
+| `CUSTOM_MODEL` | no | — | Fallback model id for the custom provider. |
 | `NEXT_PUBLIC_SITE_URL` | no | `http://localhost:3000` | Sent as `HTTP-Referer`. |
 | `NEXT_PUBLIC_SITE_NAME` | no | `Open Chat` | Sent as `X-Title`. |
 

@@ -1,8 +1,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  Chat API — server-side gateway between the browser and the AI provider.
 //
-//  Supports OpenRouter (cloud) and Ollama (local). The client consumes a text
-//  or NDJSON stream and doesn't care which provider produced it.
+//  Supports OpenRouter (cloud), Ollama (local), and a custom OpenAI-compatible
+//  URL. The client consumes a text or NDJSON stream and doesn't care which
+//  provider produced it.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
@@ -28,7 +29,12 @@ import {
   openRouterZdrProvider,
   shouldStreamReasoning,
 } from "@/lib/openrouter";
-import { DEFAULT_OLLAMA_BASE_URL, normalizeOllamaBaseUrl } from "@/lib/providers";
+import {
+  DEFAULT_OLLAMA_BASE_URL,
+  normalizeOllamaBaseUrl,
+  parseCustomBaseUrl,
+  resolveProvider,
+} from "@/lib/providers";
 import {
   createPlainReasoningSplitter,
   createThinkingTagSplitter,
@@ -47,6 +53,7 @@ export const maxDuration = 60;
 
 const DEFAULT_MODEL = process.env.DEFAULT_MODEL ?? "x-ai/grok-4.3";
 const DEFAULT_OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "";
+const DEFAULT_CUSTOM_MODEL = process.env.CUSTOM_MODEL ?? "";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? "Open AI Chat UI";
 
@@ -71,6 +78,8 @@ type ChatRequest = {
   memoryContext?: string;
   apiKey?: string;
   ollamaBaseUrl?: string;
+  customBaseUrl?: string;
+  customApiKey?: string;
   reasoning?: ReasoningSettings;
   /** @deprecated Prefer `enabledTools`. Kept for older clients. */
   memoryEnabled?: boolean;
@@ -159,10 +168,6 @@ function hasDedicatedReasoning(delta: ChatCompletionDelta | undefined | null): b
   return Boolean(delta.reasoning_details?.length);
 }
 
-function resolveProvider(value?: string): ModelProvider {
-  return value === "ollama" ? "ollama" : "openrouter";
-}
-
 function withReasoningSystemPrompt(
   messages: ChatMessage[],
   model: string,
@@ -209,6 +214,21 @@ function createOllamaClient(baseUrl: string) {
   });
 }
 
+function createCustomClient(baseUrl: string, apiKey?: string) {
+  return createAiClient({
+    apiKey: apiKey?.trim() ?? "",
+    baseURL: parseCustomBaseUrl(baseUrl),
+  });
+}
+
+function resolveModel(provider: ModelProvider, model?: string): string {
+  const trimmed = model?.trim() ?? "";
+  if (trimmed) return trimmed;
+  if (provider === "ollama") return DEFAULT_OLLAMA_MODEL;
+  if (provider === "custom") return DEFAULT_CUSTOM_MODEL;
+  return DEFAULT_MODEL;
+}
+
 function upstreamErrorResponse(err: unknown, providerLabel: string): Response {
   if (err instanceof UpstreamHttpError) {
     const status =
@@ -234,6 +254,8 @@ export async function POST(req: Request) {
     memoryContext,
     apiKey,
     ollamaBaseUrl,
+    customBaseUrl,
+    customApiKey,
     reasoning,
     provider: providerInput,
     promptCaching,
@@ -256,10 +278,7 @@ export async function POST(req: Request) {
     messages,
   );
 
-  const resolvedModel =
-    provider === "ollama"
-      ? model?.trim() || DEFAULT_OLLAMA_MODEL
-      : model?.trim() || DEFAULT_MODEL;
+  const resolvedModel = resolveModel(provider, model);
 
   const upstreamMessages = withReasoningSystemPrompt(
     fullMessages,
@@ -319,6 +338,39 @@ export async function POST(req: Request) {
       );
     } catch (err) {
       return upstreamErrorResponse(err, "Ollama error");
+    }
+  } else if (provider === "custom") {
+    if (!resolvedModel) {
+      return new Response(
+        "No custom model selected. Choose one in Model providers settings.",
+        { status: 400 },
+      );
+    }
+
+    const rawUrl = customBaseUrl?.trim() || process.env.CUSTOM_BASE_URL || "";
+    const resolvedCustomKey =
+      customApiKey?.trim() || process.env.CUSTOM_API_KEY || "";
+
+    let client: ReturnType<typeof createCustomClient>;
+    try {
+      client = createCustomClient(rawUrl, resolvedCustomKey);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Invalid custom provider URL.";
+      return new Response(message, { status: 400 });
+    }
+
+    try {
+      upstream = await client.stream(
+        {
+          model: resolvedModel,
+          messages: upstreamMessages,
+          ...toolParams,
+        },
+        streamSignal,
+      );
+    } catch (err) {
+      return upstreamErrorResponse(err, "Custom provider error");
     }
   } else {
     const resolvedKey = apiKey?.trim() || process.env.OPENROUTER_API_KEY;

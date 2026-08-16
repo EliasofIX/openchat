@@ -79,7 +79,7 @@ export type ReasoningSettings = {
   collapseByDefault: boolean;
 };
 
-export type ModelProvider = "openrouter" | "ollama";
+export type ModelProvider = "openrouter" | "ollama" | "custom";
 
 export type TitleGenerationSettings = {
   enabled: boolean;
@@ -130,6 +130,10 @@ export type UserSettings = {
   model: string;
   ollamaBaseUrl: string;
   ollamaModel: string;
+  /** OpenAI-compatible API root (the path before `/chat/completions`). */
+  customBaseUrl: string;
+  customApiKey: string;
+  customModel: string;
   reasoning: ReasoningSettings;
   titleGeneration: TitleGenerationSettings;
   memory: MemorySettings;
