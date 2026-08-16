@@ -11,6 +11,7 @@ import { useChat } from "@/hooks/use-chat";
 import { stopTts } from "@/hooks/use-message-tts";
 import { buildCacheSessionId, type PromptCacheUsage } from "@/lib/prompt-cache";
 import { useAttachments } from "@/hooks/use-attachments";
+import { useCharacters } from "@/hooks/use-characters";
 import { useLowPower } from "@/hooks/use-low-power";
 import { useModelCapabilities } from "@/hooks/use-model-capabilities";
 import { useConversations } from "@/hooks/use-conversations";
@@ -18,13 +19,17 @@ import { useSidebarOpen } from "@/hooks/use-sidebar-open";
 import { useColorAccent } from "@/hooks/use-color-accent";
 import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { buildStableSystemPrompt, useSettings } from "@/hooks/use-settings";
+import {
+  buildCharacterGreeting,
+  buildPostHistoryInstructions,
+} from "@/lib/character-prompt";
 import { buildMemoryContextContent } from "@/lib/system-prompt";
 import { useMemories } from "@/hooks/use-memories";
 import { LOAD_MORE_MESSAGE_STEP, VISIBLE_MESSAGE_LIMIT } from "@/lib/constants";
 import { getActiveModel } from "@/lib/providers";
 import { clearStorageError, getStorageError, onStorageError } from "@/lib/storage";
 import { cn } from "@/lib/utils";
-import type { ChatToolName, MessageAttachment } from "@/lib/types";
+import type { ChatToolName, Message, MessageAttachment } from "@/lib/types";
 
 const SettingsDialog = dynamic(
   () => import("./settings-dialog").then((m) => m.SettingsDialog),
@@ -45,6 +50,7 @@ export function Chat() {
   const conv = useConversations();
   const settingsHook = useSettings();
   const memoriesHook = useMemories();
+  const charactersHook = useCharacters(settingsHook.settings.activeCharacterId);
   useColorAccent(settingsHook.settings.colorAccent, settingsHook.hydrated);
 
   const activeModel = getActiveModel(settingsHook.settings);
@@ -72,8 +78,15 @@ export function Chat() {
   const webSearchToolsUnavailable =
     webSearchSettingOn && !modelCapabilities.loading && !toolsCapable;
 
+  const activeCharacterData = charactersHook.activeCharacter?.data ?? null;
   // Stable system for chat + meter; memories are a separate upstream user msg.
-  const stableSystemPrompt = buildStableSystemPrompt(settingsHook.settings);
+  const stableSystemPrompt = buildStableSystemPrompt(
+    settingsHook.settings,
+    activeCharacterData,
+  );
+  const postHistoryInstructions = activeCharacterData
+    ? buildPostHistoryInstructions(activeCharacterData, settingsHook.settings.name)
+    : undefined;
   const memoryContext = buildMemoryContextContent(
     memoriesHook.memories,
     settingsHook.settings.memory.enabled,
@@ -84,8 +97,14 @@ export function Chat() {
   const lastUpsertRef = useRef<{ id: string; aiTitleGenerated: boolean } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const stickToBottomRef = useRef(true);
+  const prevActiveCharacterIdRef = useRef<string | null | undefined>(undefined);
+  const characterPending =
+    Boolean(settingsHook.settings.activeCharacterId) && !charactersHook.hydrated;
   const storageReady =
-    conv.hydrated && settingsHook.hydrated && memoriesHook.hydrated;
+    conv.hydrated &&
+    settingsHook.hydrated &&
+    memoriesHook.hydrated &&
+    !characterPending;
 
   useEffect(() => {
     settingsRef.current = settingsHook.settings;
@@ -109,6 +128,7 @@ export function Chat() {
   const chat = useChat({
     systemPrompt: stableSystemPrompt,
     memoryContext,
+    postHistoryInstructions,
     provider: settingsHook.settings.provider,
     model: activeModel,
     apiKey: settingsHook.settings.openRouterApiKey,
@@ -228,8 +248,23 @@ export function Chat() {
     chat.send(text, files);
   };
 
+  const makeGreetingMessages = useCallback((): Message[] => {
+    const data = charactersHook.activeCharacter?.data;
+    if (!data) return [];
+    const text = buildCharacterGreeting(data, settingsHook.settings.name);
+    if (!text) return [];
+    return [
+      {
+        id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        role: "assistant",
+        content: text,
+        createdAt: Date.now(),
+      },
+    ];
+  }, [charactersHook.activeCharacter, settingsHook.settings.name]);
+
   const newChat = () => {
-    chat.setMessages([]);
+    chat.setMessages(makeGreetingMessages());
     lastLoadedId.current = null;
     conv.createNew();
     lastUpsertRef.current = null;
@@ -238,6 +273,67 @@ export function Chat() {
     setVisibleCount(VISIBLE_MESSAGE_LIMIT);
     stickToBottomRef.current = true;
   };
+
+  // Drop a stale activeCharacterId if the card was deleted outside this session.
+  useEffect(() => {
+    if (!settingsHook.hydrated || !charactersHook.hydrated) return;
+    const id = settingsHook.settings.activeCharacterId;
+    if (!id) return;
+    if (charactersHook.characters.some((c) => c.id === id)) return;
+    settingsHook.update({ activeCharacterId: null });
+  }, [
+    settingsHook.hydrated,
+    charactersHook.hydrated,
+    charactersHook.characters,
+    settingsHook.settings.activeCharacterId,
+    settingsHook.update,
+  ]);
+
+  // Seed / replace the opening greeting when the active character changes.
+  // Only touch chats with no user turns so real history is never overwritten.
+  useEffect(() => {
+    if (!settingsHook.hydrated || !charactersHook.hydrated || !conv.hydrated) return;
+    if (chat.isStreaming) return;
+
+    const id = settingsHook.settings.activeCharacterId;
+    const prev = prevActiveCharacterIdRef.current;
+    const initial = prev === undefined;
+    const changed = !initial && prev !== id;
+    prevActiveCharacterIdRef.current = id;
+
+    if (!initial && !changed) return;
+    if (chat.messages.some((m) => m.role === "user")) return;
+
+    // Initial hydrate: only seed a brand-new empty composer — never race
+    // loadConversation and overwrite a saved chat that hasn't painted yet.
+    if (initial) {
+      if (conv.activeId != null) return;
+      if (chat.messages.length > 0) return;
+      if (!id) return;
+      const greeting = makeGreetingMessages();
+      if (greeting.length > 0) chat.setMessages(greeting);
+      return;
+    }
+
+    // Character switched or cleared — only mutate the unsaved new-chat composer.
+    // Never rewrite a loaded conversation's messages when the character changes.
+    if (conv.activeId != null) return;
+    if (!id) {
+      chat.setMessages([]);
+      return;
+    }
+    chat.setMessages(makeGreetingMessages());
+  }, [
+    settingsHook.hydrated,
+    charactersHook.hydrated,
+    conv.hydrated,
+    conv.activeId,
+    settingsHook.settings.activeCharacterId,
+    chat.isStreaming,
+    chat.messages,
+    chat.setMessages,
+    makeGreetingMessages,
+  ]);
 
   const showHeaderNewChat = !sidebar.open || sidebar.variant === "overlay";
 
@@ -267,6 +363,17 @@ export function Chat() {
             memories={memoriesHook.memories}
             onTryAddMemory={(content) => memoriesHook.tryAdd(content, "user")}
             onRemoveMemory={memoriesHook.remove}
+            characters={charactersHook.characters}
+            charactersImporting={charactersHook.importing}
+            charactersImportError={charactersHook.importError}
+            onImportCharacter={charactersHook.importFile}
+            onRemoveCharacter={(id) => {
+              // Only remove from the library here. Draft selection is cleared in
+              // CharacterSettings; saved activeCharacterId is cleared by the
+              // orphan-cleanup effect once the card is gone (avoids resetting
+              // the open settings dialog via a settings write).
+              void charactersHook.remove(id);
+            }}
             initialTab={settingsTab}
             scrollTo={settingsScrollTo}
             onScrolled={() => setSettingsScrollTo(null)}
@@ -317,7 +424,16 @@ export function Chat() {
           className="oc-chat-scroll min-h-0 flex-1 overflow-y-auto"
         >
           {chat.messages.length === 0 ? (
-            <EmptyState name={settingsHook.settings.name} />
+            <EmptyState
+              name={settingsHook.settings.name}
+              characterName={
+                activeCharacterData
+                  ? activeCharacterData.nickname?.trim() ||
+                    activeCharacterData.name.trim() ||
+                    undefined
+                  : undefined
+              }
+            />
           ) : (
             <div className="mx-auto w-full max-w-3xl px-4 py-4">
               <div className="space-y-6">
@@ -380,6 +496,7 @@ export function Chat() {
             isStreaming={chat.isStreaming}
             systemPrompt={stableSystemPrompt}
             memoryContext={memoryContext}
+            postHistoryInstructions={postHistoryInstructions}
             contextTokens={modelCapabilities.capabilities.contextTokens}
             promptCachingMode={modelCapabilities.capabilities.promptCaching}
             lastCacheUsage={lastCacheUsage}
@@ -392,6 +509,7 @@ export function Chat() {
             onSend={onSend}
             onStop={chat.stop}
             resetSignal={composerReset}
+            ready={storageReady}
           />
         </div>
       </div>
@@ -430,7 +548,13 @@ function IconButton({
   );
 }
 
-function EmptyState({ name }: { name: string }) {
+function EmptyState({
+  name,
+  characterName,
+}: {
+  name: string;
+  characterName?: string;
+}) {
   const greeting = name.trim() ? `Hi ${name.trim()}.` : "Hello.";
   return (
     <div className="flex h-full min-h-[40dvh] items-center justify-center px-6">
@@ -438,7 +562,11 @@ function EmptyState({ name }: { name: string }) {
         <h1 className="text-2xl font-medium tracking-tight [html.has-color-accent_&]:text-primary">
           {greeting}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">What would you like to talk about?</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {characterName
+            ? `Chatting as ${characterName}. Say hello to begin.`
+            : "What would you like to talk about?"}
+        </p>
       </div>
     </div>
   );

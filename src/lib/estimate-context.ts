@@ -94,6 +94,8 @@ export type ContextTokenBreakdown = {
   system: number;
   /** Injected memory user message (not part of the system role). */
   memory: number;
+  /** Character-card post-history instructions (trailing system message). */
+  postHistory: number;
   messages: number;
   draft: number;
   images: number;
@@ -103,12 +105,14 @@ export type ContextTokenBreakdown = {
 export function estimateContextBreakdown(input: {
   systemPrompt?: string;
   memoryContext?: string;
+  postHistoryInstructions?: string;
   messages: Message[];
   draftText?: string;
   draftAttachments?: MessageAttachment[];
 }): ContextTokenBreakdown {
   const system = countPromptText(input.systemPrompt);
   const memory = countPromptText(input.memoryContext);
+  const postHistory = countPromptText(input.postHistoryInstructions);
 
   let messagesText = 0;
   let images = 0;
@@ -124,6 +128,7 @@ export function estimateContextBreakdown(input: {
   const total =
     system +
     memory +
+    postHistory +
     messagesText +
     draft.text +
     images * IMAGE_TOKEN_ALLOWANCE;
@@ -131,6 +136,7 @@ export function estimateContextBreakdown(input: {
   return {
     system,
     memory,
+    postHistory,
     messages: messagesText,
     draft: draft.text,
     images: images * IMAGE_TOKEN_ALLOWANCE,
@@ -141,6 +147,7 @@ export function estimateContextBreakdown(input: {
 export function estimateContextTokens(input: {
   systemPrompt?: string;
   memoryContext?: string;
+  postHistoryInstructions?: string;
   messages: Message[];
   draftText?: string;
   draftAttachments?: MessageAttachment[];

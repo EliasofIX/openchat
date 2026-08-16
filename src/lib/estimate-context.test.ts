@@ -41,7 +41,21 @@ describe("estimateContextBreakdown", () => {
 
     assert.ok(breakdown.system > 0);
     assert.ok(breakdown.memory > 0);
+    assert.equal(breakdown.postHistory, 0);
     assert.equal(breakdown.total, breakdown.system + breakdown.memory);
+  });
+
+  it("counts postHistoryInstructions", () => {
+    const breakdown = estimateContextBreakdown({
+      systemPrompt: "Hi",
+      postHistoryInstructions: "Stay in character.",
+      messages: [],
+    });
+    assert.ok(breakdown.postHistory > 0);
+    assert.equal(
+      breakdown.total,
+      breakdown.system + breakdown.postHistory,
+    );
   });
 
   it("ignores empty memoryContext", () => {

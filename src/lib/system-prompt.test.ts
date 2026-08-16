@@ -31,6 +31,7 @@ function settings(patch: Partial<UserSettings> = {}): UserSettings {
     name: "",
     customInstructions: "",
     colorAccent: null,
+    activeCharacterId: null,
     reasoning: {
       enabled: false,
       effort: "medium",
@@ -38,8 +39,6 @@ function settings(patch: Partial<UserSettings> = {}): UserSettings {
       collapseByDefault: false,
     },
     titleGeneration: { enabled: true, provider: "openrouter", model: "" },
-    memory: { enabled: true },
-    webSearch: { enabled: false },
     promptCaching: { enabled: true, ttl: "5m" },
     zdrOnly: false,
     tts: { voice: "eve" },

@@ -70,6 +70,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   name: "",
   customInstructions: "",
   colorAccent: null,
+  activeCharacterId: null,
   provider: "openrouter",
   openRouterApiKey: "",
   model: "",
@@ -146,6 +147,10 @@ function normalizeSettings(stored: Partial<UserSettings>): UserSettings {
     ...DEFAULT_SETTINGS,
     ...stored,
     colorAccent: stored.colorAccent ?? DEFAULT_SETTINGS.colorAccent,
+    activeCharacterId:
+      typeof stored.activeCharacterId === "string" && stored.activeCharacterId.trim()
+        ? stored.activeCharacterId.trim()
+        : null,
     provider,
     ollamaBaseUrl: stored.ollamaBaseUrl ?? DEFAULT_SETTINGS.ollamaBaseUrl,
     ollamaModel: stored.ollamaModel ?? DEFAULT_SETTINGS.ollamaModel,

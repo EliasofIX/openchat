@@ -21,6 +21,8 @@ type Props = {
   systemPrompt?: string;
   /** Injected memory user message — counted separately from system. */
   memoryContext?: string;
+  /** Character-card PHI — trailing system message after history. */
+  postHistoryInstructions?: string;
   contextTokens: number | null;
   promptCachingMode?: PromptCachingMode;
   lastCacheUsage?: PromptCacheUsage | null;
@@ -34,6 +36,8 @@ type Props = {
   onStop: () => void;
   /** Increment to clear the draft (e.g. new chat). */
   resetSignal?: number;
+  /** When false, block send so drafts aren't cleared during hydration. */
+  ready?: boolean;
 };
 
 function toMessageAttachments(
@@ -54,6 +58,7 @@ export function ChatComposer({
   isStreaming,
   systemPrompt,
   memoryContext,
+  postHistoryInstructions,
   contextTokens,
   promptCachingMode = "none",
   lastCacheUsage = null,
@@ -66,6 +71,7 @@ export function ChatComposer({
   onSend,
   onStop,
   resetSignal = 0,
+  ready = true,
 }: Props) {
   const [input, setInput] = useState("");
   const deferredInput = useDeferredValue(input);
@@ -99,6 +105,7 @@ export function ChatComposer({
     messages: meterMessages,
     systemPrompt,
     memoryContext,
+    postHistoryInstructions,
     draftText: deferredInput,
     draftAttachments,
     contextTokens,
@@ -216,6 +223,7 @@ export function ChatComposer({
           onSubmit={onSubmit}
           onStop={onStop}
           isStreaming={isStreaming}
+          disabled={!ready}
           attachments={attachmentsHook.attachments}
           onAddFiles={(files) => void attachmentsHook.addFiles(files)}
           onRemoveAttachment={attachmentsHook.remove}

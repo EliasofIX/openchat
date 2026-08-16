@@ -120,11 +120,43 @@ export type TtsSettings = {
 /** Tool names the client can execute and the chat route may attach. */
 export type ChatToolName = "save_memory" | "web_search";
 
+/** Normalized character-card fields used for roleplay prompts (V2/V3 shaped). */
+export type CharacterCardData = {
+  name: string;
+  description: string;
+  personality: string;
+  scenario: string;
+  first_mes: string;
+  mes_example: string;
+  system_prompt: string;
+  post_history_instructions: string;
+  alternate_greetings: string[];
+  creator_notes: string;
+  tags: string[];
+  creator: string;
+  character_version: string;
+  /** V3 display name for {{char}} when set. */
+  nickname?: string;
+  extensions: Record<string, unknown>;
+};
+
+export type CharacterCard = {
+  id: string;
+  importedAt: number;
+  /** Avatar data URL from the imported PNG (or empty for JSON-only). */
+  avatarDataUrl?: string;
+  spec: "chara_card_v2" | "chara_card_v3";
+  specVersion: string;
+  data: CharacterCardData;
+};
+
 export type UserSettings = {
   name: string;
   customInstructions: string;
   /** oklch CSS color string, or null for the default neutral palette. */
   colorAccent: string | null;
+  /** Active imported character card id, or null for the default assistant. */
+  activeCharacterId: string | null;
   provider: ModelProvider;
   openRouterApiKey: string;
   model: string;
