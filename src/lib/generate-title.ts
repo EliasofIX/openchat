@@ -1,6 +1,7 @@
 import type { Message, UserSettings } from "@/lib/types";
 import {
   getActiveModel,
+  getCustomApiKey,
   getOllamaBaseUrl,
   getOpenRouterApiKey,
   resolveTitleModel,
@@ -91,6 +92,8 @@ export async function generateChatTitle(
     model: titleModel,
     apiKey: getOpenRouterApiKey(settings) || undefined,
     ollamaBaseUrl: getOllamaBaseUrl(settings),
+    customBaseUrl: settings.customBaseUrl.trim() || undefined,
+    customApiKey: getCustomApiKey(settings) || undefined,
     fallbackProvider: settings.provider,
     fallbackModel: chatModel,
     zdrOnly: settings.zdrOnly || undefined,

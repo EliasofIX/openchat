@@ -42,7 +42,7 @@ If a feature can be implemented in ~50–150 lines with `fetch`, `ReadableStream
 | Framework | `next`, `react`, `react-dom` | App Router, React 19 |
 | Styling | `tailwindcss` | Design tokens in `src/app/tokens.css`; `cn()` in `src/lib/utils.ts` |
 | UI primitives | Native HTML + Tailwind in `src/components/ui/` | Icons in `src/components/icons.tsx` |
-| Provider HTTP | `fetch` via `src/lib/ai-client.ts` | OpenRouter + Ollama OpenAI-compatible APIs — not “the AI SDK” |
+| Provider HTTP | `fetch` via `src/lib/ai-client.ts` | OpenRouter, Ollama, and custom OpenAI-compatible APIs — not “the AI SDK” |
 | Markdown / math | `react-markdown`, `remark-*`, `rehype-*`, `katex` | Rendering only |
 | PDF attachments | `pdfjs-dist` | Client-side text extraction; worker self-hosted at `public/pdf.worker.min.mjs` |
 
@@ -65,7 +65,7 @@ src/
 ```
 Browser (use-chat)
   → POST /api/chat with message history
-  → route handler calls OpenRouter or Ollama via fetch (`src/lib/ai-client.ts`)
+  → route handler calls OpenRouter, Ollama, or a custom OpenAI-compatible URL via fetch (`src/lib/ai-client.ts`)
   → streams raw UTF-8 or NDJSON lines back
   → client reads response.body with getReader() + TextDecoder
 ```
@@ -81,6 +81,7 @@ There is **no SSE framing, no JSON envelope protocol, no SDK** between model and
 - **Chat streaming:** `src/app/api/chat/route.ts`
 - **Non-streaming completions** (e.g. title generation): `src/lib/ai-completion.ts`
 - **Provider helpers / model resolution:** `src/lib/providers.ts`
+- **Custom OpenAI-compatible URL:** `ModelProvider` `"custom"` with `customBaseUrl` / `customApiKey` / `customModel`. POST `{base}/chat/completions` via `createAiClient`; omit `Authorization` when the key is empty. Do not send OpenRouter `reasoning` / ZDR / prompt cache or Ollama `think`. Capabilities stay `DEFAULT_CAPABILITIES` (`tools: false`). Optional model list via POST `/api/custom/models` (`GET {base}/models`). Parse URLs with `parseCustomBaseUrl` — http(s) only, strip a pasted `/chat/completions` suffix. BYOK custom keys in the request body, never query strings.
 - **Model context windows:** read `context_length` from OpenRouter `/models` and `*.context_length` from Ollama `/api/show` `model_info`; cap Ollama by parsed `num_ctx`. Extend `ModelCapabilities` in `src/lib/model-capabilities.ts` — do not add a separate metadata route. OpenRouter `tools` comes from `supported_parameters` (not assumed true); default `tools: false` until capabilities resolve. Attach tools via client `enabledTools: ("save_memory" | "web_search")[]` — only when the matching setting is on **and** `!loading && capabilities.tools`.
 - **Client never sees API keys** — keys come from env or user settings, resolved server-side
 - **Upstream chat errors:** `ai-client.stream()` awaits the HTTP response before returning the SSE generator so 401/404/tool-routing failures become a normal `Response` (via `UpstreamHttpError`), not Next's opaque "failed to pipe response".

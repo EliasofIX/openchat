@@ -8,6 +8,7 @@ import {
   putBlobsFromMessages,
 } from "@/lib/attachment-store";
 import type { Conversation, Memory, Message, MessageAttachment, UserSettings } from "./types";
+import { resolveProvider } from "./providers";
 import { isGrokTtsVoice } from "./tts";
 
 const KEY_LEGACY_CONVERSATIONS = "openchat:conversations";
@@ -75,6 +76,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   model: "",
   ollamaBaseUrl: "http://localhost:11434",
   ollamaModel: "",
+  customBaseUrl: "",
+  customApiKey: "",
+  customModel: "",
   reasoning: {
     enabled: false,
     effort: "medium",
@@ -117,7 +121,9 @@ function resolveStoredTitleModel(
   const chatModel =
     provider === "ollama"
       ? (stored.ollamaModel?.trim() ?? "")
-      : (stored.model?.trim() ?? "");
+      : provider === "custom"
+        ? (stored.customModel?.trim() ?? "")
+        : (stored.model?.trim() ?? "");
 
   if (!storedTitle || storedTitle === LEGACY_DEFAULT_TITLE_MODEL) {
     return chatModel;
@@ -126,7 +132,9 @@ function resolveStoredTitleModel(
 }
 
 function normalizeSettings(stored: Partial<UserSettings>): UserSettings {
-  const provider = stored.provider ?? DEFAULT_SETTINGS.provider;
+  const provider = stored.provider
+    ? resolveProvider(stored.provider)
+    : DEFAULT_SETTINGS.provider;
   const titleStored = stored.titleGeneration;
 
   const titleGeneration: UserSettings["titleGeneration"] = {
@@ -146,6 +154,9 @@ function normalizeSettings(stored: Partial<UserSettings>): UserSettings {
     provider,
     ollamaBaseUrl: stored.ollamaBaseUrl ?? DEFAULT_SETTINGS.ollamaBaseUrl,
     ollamaModel: stored.ollamaModel ?? DEFAULT_SETTINGS.ollamaModel,
+    customBaseUrl: stored.customBaseUrl ?? DEFAULT_SETTINGS.customBaseUrl,
+    customApiKey: stored.customApiKey ?? DEFAULT_SETTINGS.customApiKey,
+    customModel: stored.customModel ?? DEFAULT_SETTINGS.customModel,
     reasoning: {
       ...DEFAULT_SETTINGS.reasoning,
       ...stored.reasoning,

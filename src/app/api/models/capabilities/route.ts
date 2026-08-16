@@ -2,6 +2,7 @@ import {
   resolveModelCapabilities,
 } from "@/lib/resolve-model-capabilities";
 import type { ModelCapabilities } from "@/lib/model-capabilities";
+import { resolveProvider } from "@/lib/providers";
 import type { ModelProvider } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -32,7 +33,7 @@ type CapabilitiesInput = {
 };
 
 function parseInput(input: CapabilitiesInput) {
-  const provider: ModelProvider = input.provider === "ollama" ? "ollama" : "openrouter";
+  const provider = resolveProvider(input.provider);
   const model = input.model?.trim() ?? "";
   const apiKey = input.apiKey?.trim();
   const ollamaBaseUrl = input.ollamaBaseUrl?.trim();

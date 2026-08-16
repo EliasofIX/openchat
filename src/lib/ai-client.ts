@@ -90,7 +90,8 @@ export type ChatCompletionRequest = {
 };
 
 export type AiClientOptions = {
-  apiKey: string;
+  /** Omit or leave empty to skip the Authorization header. */
+  apiKey?: string;
   baseURL: string;
   headers?: Record<string, string>;
 };
@@ -173,6 +174,11 @@ async function* readSseChunks(
   }
 }
 
+function authHeaders(apiKey?: string): Record<string, string> {
+  const key = apiKey?.trim();
+  return key ? { Authorization: `Bearer ${key}` } : {};
+}
+
 export function createAiClient({ apiKey, baseURL, headers = {} }: AiClientOptions) {
   const root = baseURL.replace(/\/$/, "");
 
@@ -184,7 +190,7 @@ export function createAiClient({ apiKey, baseURL, headers = {} }: AiClientOption
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+        ...authHeaders(apiKey),
         ...(body.session_id ? { "x-session-id": body.session_id } : {}),
         ...headers,
       },
@@ -221,7 +227,7 @@ export function createAiClient({ apiKey, baseURL, headers = {} }: AiClientOption
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
+          ...authHeaders(apiKey),
           ...(body.session_id ? { "x-session-id": body.session_id } : {}),
           ...headers,
         },

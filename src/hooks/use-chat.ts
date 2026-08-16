@@ -64,6 +64,8 @@ export type UseChatOptions = {
   model?: string;
   apiKey?: string;
   ollamaBaseUrl?: string;
+  customBaseUrl?: string;
+  customApiKey?: string;
   reasoning?: ReasoningSettings;
   /** Tools the server should attach and this client will execute. */
   enabledTools?: ChatToolName[];
@@ -214,6 +216,8 @@ export function useChat(options: UseChatOptions = {}) {
     model,
     apiKey,
     ollamaBaseUrl,
+    customBaseUrl,
+    customApiKey,
     reasoning,
     enabledTools,
     promptCaching,
@@ -238,6 +242,8 @@ export function useChat(options: UseChatOptions = {}) {
   const modelRef = useRef(model);
   const apiKeyRef = useRef(apiKey);
   const ollamaBaseUrlRef = useRef(ollamaBaseUrl);
+  const customBaseUrlRef = useRef(customBaseUrl);
+  const customApiKeyRef = useRef(customApiKey);
   const reasoningRef = useRef(reasoning);
   const enabledToolsRef = useRef(enabledTools);
   const promptCachingRef = useRef(promptCaching);
@@ -259,6 +265,8 @@ export function useChat(options: UseChatOptions = {}) {
   useEffect(() => { modelRef.current = model; }, [model]);
   useEffect(() => { apiKeyRef.current = apiKey; }, [apiKey]);
   useEffect(() => { ollamaBaseUrlRef.current = ollamaBaseUrl; }, [ollamaBaseUrl]);
+  useEffect(() => { customBaseUrlRef.current = customBaseUrl; }, [customBaseUrl]);
+  useEffect(() => { customApiKeyRef.current = customApiKey; }, [customApiKey]);
   useEffect(() => { reasoningRef.current = reasoning; }, [reasoning]);
   useEffect(() => { enabledToolsRef.current = enabledTools; }, [enabledTools]);
   useEffect(() => { promptCachingRef.current = promptCaching; }, [promptCaching]);
@@ -494,6 +502,12 @@ export function useChat(options: UseChatOptions = {}) {
 
         const resolvedOllamaUrl = ollamaBaseUrlRef.current?.trim();
         if (resolvedOllamaUrl) payload.ollamaBaseUrl = resolvedOllamaUrl;
+
+        const resolvedCustomUrl = customBaseUrlRef.current?.trim();
+        if (resolvedCustomUrl) payload.customBaseUrl = resolvedCustomUrl;
+
+        const resolvedCustomKey = customApiKeyRef.current?.trim();
+        if (resolvedCustomKey) payload.customApiKey = resolvedCustomKey;
 
         if (reasoningRef.current) payload.reasoning = reasoningRef.current;
 

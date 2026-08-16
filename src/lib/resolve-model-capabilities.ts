@@ -89,6 +89,10 @@ export async function resolveModelCapabilities(input: {
     return resolveOllamaCapabilities(model, ollamaBaseUrl);
   }
 
+  if (provider === "custom") {
+    return DEFAULT_CAPABILITIES;
+  }
+
   const key = apiKey?.trim() || process.env.OPENROUTER_API_KEY;
   if (!key) {
     throw new Error(

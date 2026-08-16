@@ -1,4 +1,5 @@
 import { completeChat } from "@/lib/ai-completion";
+import { resolveProvider } from "@/lib/providers";
 import { TITLE_SYSTEM_PROMPT } from "@/lib/title-prompt";
 import type { ModelProvider } from "@/lib/types";
 
@@ -11,6 +12,8 @@ type TitleRequest = {
   model?: string;
   apiKey?: string;
   ollamaBaseUrl?: string;
+  customBaseUrl?: string;
+  customApiKey?: string;
   fallbackProvider?: ModelProvider;
   fallbackModel?: string;
   zdrOnly?: boolean;
@@ -20,10 +23,6 @@ type TitleAttempt = {
   provider: ModelProvider;
   model?: string;
 };
-
-function resolveProvider(value?: string): ModelProvider {
-  return value === "ollama" ? "ollama" : "openrouter";
-}
 
 function sanitizeTitle(raw: string): string {
   let title = raw.trim().replace(/^["'`]+|["'`]+$/g, "").replace(/[.!?]+$/, "");
@@ -42,6 +41,8 @@ async function requestTitle(
   model: string | undefined,
   apiKey: string | undefined,
   ollamaBaseUrl: string | undefined,
+  customBaseUrl: string | undefined,
+  customApiKey: string | undefined,
   zdrOnly: boolean | undefined,
 ): Promise<string> {
   return completeChat({
@@ -49,6 +50,8 @@ async function requestTitle(
     model,
     apiKey,
     ollamaBaseUrl,
+    customBaseUrl,
+    customApiKey,
     useTitleDefault: true,
     zdrOnly,
     messages: [
@@ -92,7 +95,8 @@ export async function POST(req: Request) {
     return new Response("Invalid JSON body.", { status: 400 });
   }
 
-  const { messages, apiKey, ollamaBaseUrl, zdrOnly } = body;
+  const { messages, apiKey, ollamaBaseUrl, customBaseUrl, customApiKey, zdrOnly } =
+    body;
 
   if (!messages?.trim()) {
     return new Response("`messages` must be a non-empty string.", { status: 400 });
@@ -109,6 +113,8 @@ export async function POST(req: Request) {
         attempt.model,
         apiKey,
         ollamaBaseUrl,
+        customBaseUrl,
+        customApiKey,
         zdrOnly,
       );
       const title = sanitizeTitle(raw);
@@ -125,6 +131,8 @@ export async function POST(req: Request) {
   }
 
   const message = errors.join(" | ") || "Title generation failed.";
-  const status = message.includes("API key") || message.includes("model") ? 400 : 502;
+  const status = message.includes("API key") || message.includes("model") || message.includes("URL")
+    ? 400
+    : 502;
   return new Response(message, { status });
 }
